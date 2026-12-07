@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>자재톡 코일센터 · 재고 기반 견적·발주 계획 (프로토타입)</title>
+<link rel="stylesheet" href="../shared/jjtalk.css">
+<style>
+  .ord{border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px 12px;margin-bottom:8px;display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center}
+  .ord.sel{border-color:var(--signal);background:#F7FAFF} .ord .raw{font-size:12px;color:var(--muted);background:#F7F9FC;border-radius:8px;padding:6px 8px;margin-top:4px;font-family:var(--f-mono)}
+  .ord .std{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px} .ord .std span{background:var(--mist);border-radius:7px;padding:2px 8px;font-size:12px;color:var(--steel)} .ord .std span.miss{background:#FDE7E7;color:var(--bad)}
+  .coil-row td .w{display:inline-block;height:10px;background:var(--signal-2);border-radius:3px;vertical-align:middle;margin-right:6px}
+  .pat{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;margin-bottom:8px}
+  .hist{display:flex;align-items:flex-end;gap:4px;height:70px;padding:4px 0} .hist div{background:var(--signal-2);border-radius:3px 3px 0 0;flex:1;position:relative} .hist div small{position:absolute;bottom:-16px;left:0;right:0;text-align:center;font-size:9px;color:var(--muted)}
+  .plan-row{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr 1fr 1.4fr;gap:8px;align-items:center;border-bottom:1px solid #EEF2F7;padding:8px 0;font-size:12.5px}
+  .switch{width:38px;height:22px;border-radius:999px;background:#CBD5E1;position:relative;cursor:pointer;display:inline-block;vertical-align:middle} .switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s} .switch.on{background:var(--ok)} .switch.on::after{left:19px}
+</style>
+</head>
+<body>
+<header class="hdr">
+  <a class="logo" href="../index.html"><i>材</i>자재<b>톡</b></a><span class="sub">코일센터 앱 · <span id="ccName"></span></span>
+  <nav class="gnb"></nav>
+  <div class="util"><span class="pill ok" id="linkState">재고 연동 OK</span><span>알림 <span class="pill bad">5</span></span><span class="avatar">센</span></div>
+</header>
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="crumb" id="crumb"></div>
+    <section class="view show" id="v-dash"></section>
+    <section class="view" id="v-orders"></section>
+    <section class="view" id="v-inv"></section>
+    <section class="view" id="v-combine"></section>
+    <section class="view" id="v-quotes"></section>
+    <section class="view" id="v-plan"></section>
+    <section class="view" id="v-settings"></section>
+  </main>
+</div>
+<div class="scrim" id="scrim" onclick="closeDrawer()"></div>
+<aside class="drawer" id="drawer"><div class="dh"><b id="dTitle"></b><button class="btn xs ghost" onclick="closeDrawer()">닫기</button></div><div class="db" id="dBody"></div><div class="df" id="dFoot"></div></aside>
+<div class="toast" id="toast"></div>
+<script src="../shared/catalog.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../engine/nest.js"></script>
+<script src="../engine/coil.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>자재톡 · 플랫폼 운영 백오피스 — 판재·코일 (프로토타입)</title>
+<link rel="stylesheet" href="../shared/jjtalk.css">
+<style>
+  .route{display:grid;grid-template-columns:1.3fr 40px 1fr 40px 1fr;gap:6px;align-items:center;border-bottom:1px solid #EEF2F7;padding:8px 0;font-size:12.5px} .route .arr{text-align:center;color:var(--soft);font-size:18px}
+  .arch{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:12px;align-items:stretch} .arch .box{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff} .arch .box h4{font-size:13px;color:var(--steel);margin-bottom:6px} .arch .box ul{margin:0;padding-left:16px;font-size:12px;color:var(--muted)} .arch .box.core{background:#F1F6FF;border-color:#BBD3FF}
+  .param td input{width:70px}
+</style>
+</head>
+<body>
+<header class="hdr">
+  <a class="logo" href="../index.html"><i>材</i>자재<b>톡</b></a><span class="sub">플랫폼 운영 백오피스</span>
+  <nav class="gnb"></nav>
+  <div class="util"><span>알림 <span class="pill bad">99+</span></span><button class="btn sm">로그아웃</button></div>
+</header>
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+  <main class="main">
+    <div class="crumb" id="crumb"></div>
+    <section class="view show" id="v-dash"></section>
+    <section class="view" id="v-sellers"></section>
+    <section class="view" id="v-route"></section>
+    <section class="view" id="v-monitor"></section>
+    <section class="view" id="v-engine"></section>
+    <section class="view" id="v-rules"></section>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="../shared/catalog.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../engine/nest.js"></script>
+<script src="../engine/coil.js"></script>
+<script src="../engine/por.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

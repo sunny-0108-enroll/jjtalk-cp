@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>자재톡 · 구매의뢰 — 도면 기반 판재 산정 (프로토타입)</title>
+<link rel="stylesheet" href="../shared/jjtalk.css">
+<style>
+  .por-head{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:12px}
+  .por-head .f{background:#F8FAFD;border:1px solid var(--line);border-radius:10px;padding:8px 10px} .por-head .f small{display:block;color:var(--muted);font-size:11px} .por-head .f b{font-size:13px}
+  .item-row{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}
+  .item-row .no{width:24px;height:24px;border-radius:7px;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:800}
+  .item-row .nm{font-weight:800} .item-row .sp{color:var(--muted);font-size:12px}
+  .item-row.newline{border-color:#BBD3FF;background:#F7FAFF}
+  .proj{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff;cursor:pointer} .proj.on{border-color:var(--signal);box-shadow:0 0 0 3px rgba(27,95,224,.12)}
+  .proj h4{font-size:14px;display:flex;justify-content:space-between;align-items:center} .proj ul{list-style:none;margin:8px 0 0;padding:0;font-size:12px;color:var(--muted)} .proj li{display:flex;justify-content:space-between;gap:6px;padding:2px 0}
+  .cmp{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr;gap:10px;align-items:start}
+  .opt{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;cursor:pointer;position:relative} .opt.on{border-color:var(--signal);background:#F7FAFF} .opt .t{font-weight:800;font-size:12.5px;color:var(--steel)} .opt .v{font-size:18px;font-weight:900;margin:2px 0} .opt .s{font-size:11.5px;color:var(--muted)} .opt .pick{position:absolute;top:8px;right:10px;font-size:10px;font-weight:800;color:var(--signal)}
+  .confq{border:1px solid #F3D7B8;background:#FFF9F2;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  .qopt{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font-size:12px;cursor:pointer;min-width:150px} .qopt.best{border-color:var(--ok);background:#F2FBF6} .qopt.on{box-shadow:0 0 0 3px rgba(27,95,224,.15);border-color:var(--signal)} .qopt .amt{font-size:15px;font-weight:900} .qopt .nm{font-weight:700;color:var(--steel)}
+  .qrow{display:flex;gap:8px;overflow:auto;padding:2px}
+</style>
+</head>
+<body>
+<header class="hdr">
+  <a class="logo" href="../index.html"><i>材</i>자재<b>톡</b></a>
+  <nav class="gnb">
+    <button class="gnb-tab on">구매의뢰</button>
+    <button class="gnb-tab" onclick="toast('기존 견적등록 화면 (변경 없음)')">견적등록</button>
+    <button class="gnb-tab" onclick="location.href='../coil/index.html'">코일센터<span class="new">입점</span></button>
+  </nav>
+  <div class="util"><span>고객센터</span><span>알림 <span class="pill bad">3</span></span><span>나의 구매의뢰</span><span class="avatar">박</span></div>
+</header>
+
+<main class="wrap">
+  <div class="page-title">
+    <div><h1>구매 의뢰 번호 <span class="mono" style="color:var(--signal)" id="porNo"></span></h1><p>AI 분석 결과 — 구매요청 목록에 <b>도면 기반 판재 산정</b> 탭이 추가되었습니다 (발명신고서 구성 A · C1 · C2)</p></div>
+    <div class="row"><button class="btn ghost ai" onclick="toast('도면·BOM 재분석 (데모)')">AI 재분석</button><button class="btn primary" onclick="toast('구매의뢰 저장 (데모)')">저장</button></div>
+  </div>
+
+  <section class="card">
+    <div class="row between"><h3 style="margin:0"><span class="ic">의</span>구매의뢰 조건</h3><span class="muted sm">기존 화면 유지 · 판재 산정에 필요한 항목만 추가 표시</span></div>
+    <div class="por-head" id="porHead"></div>
+    <div class="row" style="margin-top:10px;font-size:12.5px">
+      <span class="pill blue">지정 벤더리스트 준수</span><span class="muted" id="porAvl"></span>
+      <span class="pill gold">원산지 제한: 제외 국가 (중국·인도)</span>
+      <span class="pill violet">판재 조달 요건<span class="tag-new">NEW</span></span><span class="muted">운반 상한 12,000 × 3,500(CS) / 3,280(SS) · 최소 폭 400 · 폭 50 단위 · 제조사 지정 시 그룹 키에 포함</span>
+    </div>
+  </section>
+
+  <div class="subtabs" style="margin-top:18px">
+    <button class="on" data-tab="list" onclick="tab('list')">구매요청 목록<span class="cnt" id="cntList">0</span></button>
+    <button data-tab="cp" onclick="tab('cp')">도면 기반 판재 산정<span class="tag-new">NEW</span></button>
+    <button data-tab="cmp" onclick="tab('cmp')">통합 견적 비교 (판재 · 코일)<span class="tag-new">NEW</span></button>
+    <button data-tab="files" onclick="tab('files')">첨부파일<span class="cnt">4</span></button>
+    <span class="grow"></span><button class="btn sm" onclick="toast('구매요청서 다운로드 (데모)')">구매요청서 다운받기</button>
+  </div>
+
+  <!-- ===== 탭1: 구매요청 목록 (기존 + 산정 라인 합류) ===== -->
+  <section class="view show" id="v-list">
+    <div class="hint" style="margin-bottom:10px">기존 POR 추출 품목(파이프·밸브·가스켓 등)은 그대로, <b>판재 산정 결과는 “판재 라인 / 코일 라인”으로 같은 목록에 합류</b>합니다. 라인에는 재질·두께·절단방식·규격·수량(또는 범위)·중량·지정 제조사·산정 레벨·신뢰도·근거 부품이 붙습니다.</div>
+    <div id="itemList"></div>
+  </section>
+
+  <!-- ===== 탭2: 도면 기반 판재 산정 ===== -->
+  <section class="view" id="v-cp">
+    <div class="stepper" id="stepper"></div>
+    <div id="cpBody"></div>
+  </section>
+
+  <!-- ===== 탭3: 통합 견적 비교 ===== -->
+  <section class="view" id="v-cmp"><div id="cmpBody"></div></section>
+
+  <!-- ===== 탭4: 첨부파일 ===== -->
+  <section class="view" id="v-files">
+    <div class="row"><span class="chip"><span class="ft">PDF</span>POR_S2120_R1.pdf</span><span class="chip"><span class="ft xls">XLS</span>BOM_S2120.xlsx</span><span class="chip"><span class="ft dwg">DWG</span>VP-S-2120-DWG-002_R0.dwg</span><span class="chip"><span class="ft dwg">DXF</span>VP-S-2120-DWG-003_R0.dxf</span></div>
+    <p class="muted sm" style="margin-top:12px">도면(DWG·DXF·PDF·이미지)과 BOM 파일이 함께 등록되면 ‘도면 기반 판재 산정’ 탭이 활성화됩니다. 벡터 도면은 직접 해석, 문자 아웃라인 PDF·이미지는 OCR·VLM 경로로 판독합니다.</p>
+  </section>
+</main>
+
+<div class="scrim" id="scrim" onclick="closeDrawer()"></div>
+<aside class="drawer" id="drawer"><div class="dh"><b id="dTitle"></b><button class="btn xs ghost" onclick="closeDrawer()">닫기</button></div><div class="db" id="dBody"></div><div class="df" id="dFoot"></div></aside>
+<div class="toast" id="toast"></div>
+
+<footer class="ft"><b>자재톡</b> · 도면 기반 판재 구매 소요량 자동 산정 프로토타입 · ©KDMTECH 2026 · 이 화면의 수치는 가상 샘플이며 엔진은 브라우저 안에서 동작합니다.</footer>
+
+<script src="../shared/catalog.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../engine/nest.js"></script>
+<script src="../engine/coil.js"></script>
+<script src="../engine/por.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
