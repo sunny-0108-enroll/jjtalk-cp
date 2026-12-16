@@ -39,7 +39,9 @@ h1,h2,h3,h4{margin:0;font-weight:800;letter-spacing:-.01em}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-sm);padding:18px 20px}
 .card.tight{padding:14px 16px}
 .card h3{font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:12px}
-.card h3 .ic{width:22px;height:22px;border-radius:7px;background:var(--mist);display:inline-grid;place-items:center;color:var(--signal);font-size:12px;font-weight:900}
+.card h3 .ic{width:24px;height:24px;border-radius:7px;background:var(--mist);display:inline-grid;place-items:center;color:var(--signal);font-size:12px;font-weight:900;flex:none}
+.ico{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.card h3 .ic .ico{width:14px;height:14px}
 .kpi{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-align:center;box-shadow:var(--shadow-sm)}
 .kpi .l{color:var(--signal);font-weight:700;font-size:12.5px} .kpi .v{font-size:26px;font-weight:900;margin-top:4px;letter-spacing:-.02em} .kpi .s{color:var(--muted);font-size:11.5px;margin-top:2px}
 .kpi.ok .l{color:var(--ok)} .kpi.warn .l{color:var(--warn)} .kpi.bad .l{color:var(--bad)}
@@ -107,7 +109,7 @@ label.f{display:block;font-size:12px;color:var(--muted);font-weight:700;margin-b
 .nav{background:var(--paper);border-right:1px solid var(--line);padding:14px 10px}
 .nav .grp{font-size:11px;color:var(--soft);font-weight:800;letter-spacing:.06em;padding:12px 10px 4px}
 .nav button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:9px 12px;border-radius:10px;font-weight:700;color:var(--ink);cursor:pointer;font-size:13.5px}
-.nav button .ic{width:18px;text-align:center;color:var(--soft)} .nav button .n{margin-left:auto;background:var(--mist);color:var(--signal);font-size:11px;padding:1px 7px;border-radius:999px}
+.nav button .ic{width:18px;display:inline-grid;place-items:center;color:var(--soft)} .nav button .ic .ico{width:16px;height:16px} .nav button .n{margin-left:auto;background:var(--mist);color:var(--signal);font-size:11px;padding:1px 7px;border-radius:999px}
 .nav button.on{background:var(--mist);color:var(--signal)} .nav button.on .ic{color:var(--signal)}
 .nav .me{margin-top:18px;border-top:1px solid var(--line);padding:12px 10px;display:flex;gap:10px;align-items:center;font-size:12.5px}
 .main{padding:20px 24px 80px;min-width:0}
