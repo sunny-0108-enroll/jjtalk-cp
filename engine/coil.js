@@ -39,7 +39,7 @@
     if (f.mat) f.mat = String(f.mat).toUpperCase().replace(/^(SUS|STS)\s?/, 'SUS');
     const missing = ['mat', 't', 'w', 'len', 'qty'].filter(k => f[k] == null || f[k] === '');
     const qmin = f.qtyRange ? f.qtyRange[0] : f.qty, qmax = f.qtyRange ? f.qtyRange[1] : f.qty;
-    return { id: raw.id, channel: raw.channel || 'manual', buyer: raw.buyer || f.buyer || '', mat: f.mat, t: f.t, w: f.w, len: f.len, qty: qmin, qtyMax: qmax, due: f.due, maker: f.maker || null, proc: f.proc || (f.len ? '정척' : '슬리팅'), grade: f.grade || raw.grade || 'H', note: f.note || raw.note || '', origin: raw.origin || null, missing, question: missing.length ? `주문 ${raw.id}: ${missing.map(k => ({ mat: '재질', t: '두께', w: '폭', len: '길이', qty: '수량' })[k]).join('·')} 확인 부탁드립니다.` : null, raw };
+    return { id: raw.id, channel: raw.channel || 'manual', buyer: raw.buyer || f.buyer || '', mat: f.mat, t: f.t, w: f.w, len: f.len, qty: qmin, qtyMax: qmax, due: f.due, maker: f.maker || null, proc: f.proc || (f.len ? '정척' : '슬리팅'), procType: f.procType || ((f.proc || (f.len ? '정척' : '슬리팅')) === '슬리팅' ? 'SKELP' : 'SHEET'), split: f.split || 1, pack: f.pack || 'STEEL BAND', storageDays: f.storageDays || 0, orient: f.orient || null, grade: f.grade || raw.grade || 'H', note: f.note || raw.note || '', origin: raw.origin || null, missing, question: missing.length ? `주문 ${raw.id}: ${missing.map(k => ({ mat: '재질', t: '두께', w: '폭', len: '길이', qty: '수량' })[k]).join('·')} 확인 부탁드립니다.` : null, raw };
   }
 
   /* ---------- C1. 구성 A 조각 → 스트립 수요 ---------- */
@@ -51,67 +51,111 @@
 
   /* ---------- B3. 재고 기반 폭·길이 조합 ---------- */
   // orders: 표준 주문 (같은 mat/t 끼리 자동 그룹). inventory: [{id,mat,t,width,kg,kind:'master'|'remnant',maker,heat,defects:[[from,to]],reserved,age}]
-  // equip: {minSlit, knives, edgeTrim, speed(m/min)}  opt: {useMax:boolean, maker:string|null, preferRemnant:true, minRemnant}
+  // equip: {minSlit, knives, edgeTrim, speed(m/min)}
+  // opt: {useMax, orient:'W'|'H'|'auto', minRemnant, inboundDays}
+  //   orient W = 폭 기준: 주문 폭(w)을 코일 폭에 나란히 슬리팅, 길이(len)로 정척
+  //   orient H = 길이 기준: 주문 길이(len)를 코일 폭 방향으로 놓고 슬리팅, 폭(w)으로 정척 (회전 절단)
+  //   orient auto = 재고 코일마다 두 기준을 모두 시도해 사용률이 높은 쪽을 고른다 (주문별 o.orient 로 강제 가능)
+  function stripOptions(it, avail, coilWidth, orient, trim) {
+    const o = it.o, out = []; const force = o.orient || (o.proc === '슬리팅' ? 'W' : null); const want = force || orient;
+    const full = v => Math.abs(v - coilWidth) <= 2 * trim; // 풀폭 주문은 트림 없이
+    if ((want === 'W' || want === 'auto') && (o.w <= avail || full(o.w))) out.push({ it, sw: o.w, cut: o.len, ori: 'W', full: full(o.w) });
+    if ((want === 'H' || want === 'auto') && o.proc !== '슬리팅' && o.len !== o.w && (o.len <= avail || full(o.len))) out.push({ it, sw: o.len, cut: o.w, ori: 'H', full: full(o.len) });
+    return out;
+  }
   function combine(orders, inventory, equip, opt = {}) {
-    equip = Object.assign({ minSlit: 50, knives: 12, edgeTrim: 10, speed: 60 }, equip || {});
+    equip = Object.assign({ minSlit: 50, knives: 12, edgeTrim: 10, speed: 60 }, equip || {}); const orient = opt.orient || 'auto'; const minRem = opt.minRemnant || 150;
     const groups = {}; for (const o of orders) { if (o.missing && o.missing.length) continue; (groups[o.mat + '|' + o.t] = groups[o.mat + '|' + o.t] || []).push(o); }
-    const patterns = [], used = {}, shortages = [], newRemnants = [], scrapKg = { v: 0 }; let widthLossKg = 0, usedKg = 0, demandKg = 0, cuts = 0;
+    const patterns = [], used = {}, shortages = [], newRemnants = [], scrapKg = { v: 0 }; let widthLossKg = 0, usedKg = 0, demandKg = 0, cuts = 0; const oriCount = { W: 0, H: 0 };
     for (const key in groups) {
       const [mat, t] = key.split('|'); const tt = +t; const gos = groups[key];
-      // 스트립 수요: 폭별 필요 총 길이 (mm)
-      const dem = {}; for (const o of gos) { const q = opt.useMax ? (o.qtyMax || o.qty) : o.qty; const need = o.len * q; dem[o.w] = dem[o.w] || { w: o.w, need: 0, orders: [] }; dem[o.w].need += need; dem[o.w].orders.push(o.id); demandKg += kgOf(o.w, o.len, tt, mat) * q; }
-      // 후보 코일: 같은 재질·두께, 예약 안 됨, 지정 제조사 조건
-      let coils = inventory.filter(c => c.mat === mat && +c.t === tt && !c.reserved && c.kg > 0 && (!opt.maker || !gos.some(o => o.maker) || c.maker === (gos.find(o => o.maker) || {}).maker));
+      // 수요: 주문별 남은 매수(정척) / 슬리팅 주문은 len = 총 길이, qty 1
+      const items = gos.map(o => { const q = opt.useMax ? (o.qtyMax || o.qty) : o.qty; demandKg += kgOf(o.w, o.len, tt, mat) * q; return { o, rem: q, kgPer: kgOf(o.w, o.len, tt, mat) }; });
+      let coils = inventory.filter(c => c.mat === mat && +c.t === tt && !c.reserved && c.kg > 0);
       const needMaker = gos.find(o => o.maker); if (needMaker) coils = coils.filter(c => c.maker === needMaker.maker);
-      // 잔재 우선 → 오래된 것 우선 → 폭 좁은 것 우선 (모재는 넓은 것부터 큰 수요에)
       coils.sort((a, b) => (a.kind === 'remnant' ? 0 : 1) - (b.kind === 'remnant' ? 0 : 1) || (b.age || 0) - (a.age || 0) || a.width - b.width);
       let guard = 0;
-      while (guard++ < 200 && Object.values(dem).some(d => d.need > 1)) {
+      while (guard++ < 200 && items.some(it => it.rem > 0)) {
         let best = null;
         for (const c of coils) { if (used[c.id]) continue; const avail = c.width - 2 * equip.edgeTrim; const lenAvail = c.kg / (DENS(mat) * tt * c.width * 1e-6); // mm
-          // 탐욕 폭 조합: 수요 길이가 큰 폭을 1차로 폭을 채우고(사용률 우선), 나머지 폭은 1차 런 길이에 맞는 횟수만 추가
-          const fullW = Object.values(dem).find(d => d.need > 1 && Math.abs(d.w - c.width) <= 2 * equip.edgeTrim); // 풀폭 주문은 트림 없이 그대로
-          const ws = Object.values(dem).filter(d => d.need > 1 && d.w <= avail).sort((a, b) => b.need - a.need);
-          if (!ws.length && !fullW) continue;
-          const pat = []; let rem = avail; const cnt = {};
-          if (fullW) { pat.push(fullW.w); cnt[fullW.w] = 1; rem = 0; }
-          else { const d1 = ws[0]; const t1 = Math.max(1, Math.min(Math.floor(avail / d1.w), equip.knives - 1)); for (let i = 0; i < t1; i++) { pat.push(d1.w); rem -= d1.w; } cnt[d1.w] = t1;
-            const run1 = Math.min(lenAvail, d1.need / t1);
-            for (const d of ws.slice(1)) { let times = Math.min(Math.floor(rem / d.w), Math.max(1, Math.ceil(d.need / run1)), equip.knives - 1 - pat.length); for (let i = 0; i < times; i++) { pat.push(d.w); rem -= d.w; } if (times) cnt[d.w] = times; if (pat.length >= equip.knives - 1) break; } }
-          if (!pat.length) continue;
-          const run = Math.max(100, Math.min(lenAvail, Math.max(...Object.keys(cnt).map(w => dem[w].need / cnt[w]))));
-          const overLen = Object.keys(cnt).reduce((s, w) => s + Math.max(0, run * cnt[w] - dem[w].need) * (+w), 0); // 과생산(스트립 잔재) 면적
-          const usedW = pat.reduce((s, w) => s + w, 0); const lossW = c.width - usedW; const useRatio = usedW / c.width;
-          const served = pat.reduce((s, w) => s + Math.min(run, dem[w].need / cnt[w]), 0) * 1; // 길이 환산 서비스량
-          const score = useRatio * 100 + (c.kind === 'remnant' ? 25 + Math.min(10, (c.age || 0) / 30) : 0) + Math.min(served / 1e5, 10) - (rem >= equip.minSlit && rem < (opt.minRemnant || 150) ? 15 : 0);
-          if (!best || score > best.score) best = { c, pat, run, lossW, rem, score, lenAvail, cnt, overLen };
+          const opts = []; for (const it of items) if (it.rem > 0) opts.push(...stripOptions(it, avail, c.width, orient, equip.edgeTrim));
+          if (!opts.length) continue;
+          // 1차 스트립 후보마다 패턴을 만들고 점수가 가장 높은 패턴 선택 (재고 코일 기준 조합)
+          for (const p1 of opts) {
+            const strips = []; let remW = p1.full ? 0 : avail; const maxK = equip.knives - 1;
+            const t1 = p1.full ? 1 : Math.max(1, Math.min(Math.floor(avail / p1.sw), maxK, p1.it.rem));
+            const run = Math.max(100, Math.min(lenAvail, Math.ceil(p1.it.rem / t1) * p1.cut));
+            if (run < p1.cut) continue; // 코일 길이가 한 장 길이도 안 됨
+            strips.push({ ...p1, times: t1 }); remW -= p1.full ? 0 : t1 * p1.sw; let k = t1;
+            const others = opts.filter(x => x !== p1 && x.it !== p1.it && !x.full && x.cut <= run).sort((a, b) => b.it.rem * b.it.kgPer - a.it.rem * a.it.kgPer);
+            const taken = new Set([p1.it]);
+            for (const x of others) { if (taken.has(x.it) || k >= maxK) continue; const perStrip = Math.floor(run / x.cut); if (perStrip < 1) continue; const times = Math.min(Math.floor(remW / x.sw), maxK - k, Math.max(1, Math.ceil(x.it.rem / perStrip))); if (times < 1) continue; strips.push({ ...x, times }); remW -= times * x.sw; k += times; taken.add(x.it); }
+            const usedW = c.width - (p1.full ? 0 : 2 * equip.edgeTrim) - remW; const lossW = c.width - usedW; const useRatio = usedW / c.width;
+            // 생산 매수·과생산
+            let served = 0, overArea = 0; for (const st of strips) { const pcs = st.times * Math.floor(run / st.cut); const take = Math.min(pcs, st.it.rem); served += take * st.it.kgPer; overArea += (pcs - take) * st.sw * st.cut; }
+            const score = useRatio * 100 + (c.kind === 'remnant' ? 25 + Math.min(10, (c.age || 0) / 30) : 0) + Math.min(served / 300, 12) - (remW >= equip.minSlit && remW < minRem ? 15 : 0) - (overArea > 0 ? Math.min(10, overArea * tt * DENS(mat) * 1e-6 / 50) : 0);
+            if (!best || score > best.score) best = { c, strips, run, lossW, remW, score, lenAvail, overArea, useRatio };
+          }
         }
         if (!best) break;
-        const { c, pat, run, lossW, rem, lenAvail, cnt, overLen } = best; used[c.id] = true;
-        for (const w of new Set(pat)) dem[w].need = Math.max(0, dem[w].need - run * cnt[w]);
+        const { c, strips, run, lossW, remW, lenAvail, overArea } = best; used[c.id] = true;
+        for (const st of strips) { const pcs = st.times * Math.floor(run / st.cut); st.pieces = Math.min(pcs, st.it.rem); st.over = pcs - st.pieces; st.it.rem -= st.pieces; oriCount[st.ori] += st.times; }
         const runKg = kgOf(c.width, run, tt, mat); const lossKg = kgOf(lossW, run, tt, mat); const leftLen = lenAvail - run;
-        usedKg += runKg - lossKg; widthLossKg += lossKg; cuts += pat.length + 1;
+        usedKg += runKg - lossKg; widthLossKg += lossKg; cuts += strips.reduce((s, st) => s + st.times, 0) + 1;
         const remn = []; if (leftLen > 500) { const rk = kgOf(c.width, leftLen, tt, mat); remn.push({ fromCoil: c.id, mat, t: tt, width: c.width, kg: rk, kind: 'remnant', note: '길이 잔여' });
-          if (!c.virtual) coils.push({ ...c, id: c.id + '·잔여', kg: rk, kind: c.kind === 'remnant' ? 'remnant' : 'master', virtual: true, parent: c.id }); } // 같은 런에서 길이 잔여분 재사용
-        if (rem >= (opt.minRemnant || 150) && run > 500) remn.push({ fromCoil: c.id, mat, t: tt, width: rem, kg: kgOf(rem, run, tt, mat), kind: 'remnant', note: '폭 잔여 스트립' }); else if (rem > 0) scrapKg.v += kgOf(rem, run, tt, mat);
-        if (overLen > 0) { const okg = overLen * tt * DENS(mat) * 1e-6; if (okg > 5) remn.push({ fromCoil: c.id, mat, t: tt, width: 0, kg: okg, kind: 'strip', note: '과생산 스트립' }); }
+          if (!c.virtual) coils.push({ ...c, id: c.id + '·잔여', kg: rk, kind: c.kind === 'remnant' ? 'remnant' : 'master', virtual: true, parent: c.id }); }
+        if (remW >= minRem && run > 500) remn.push({ fromCoil: c.id, mat, t: tt, width: remW, kg: kgOf(remW, run, tt, mat), kind: 'remnant', note: '폭 잔여 스트립' }); else if (remW > 0) scrapKg.v += kgOf(remW, run, tt, mat);
+        if (overArea > 0) { const okg = overArea * tt * DENS(mat) * 1e-6; if (okg > 5) remn.push({ fromCoil: c.id, mat, t: tt, width: 0, kg: okg, kind: 'strip', note: '과생산 매수' }); }
         newRemnants.push(...remn);
-        patterns.push({ coil: c, mat, t: tt, widths: pat, counts: cnt, run: Math.round(run), runKg: Math.round(runKg), lossW, lossKg: Math.round(lossKg), useRatio: (c.width - lossW) / c.width, remnants: remn, minutes: Math.round(run / 1000 / equip.speed + pat.length * 1.5) });
+        const widths = []; strips.forEach(st => { for (let i = 0; i < st.times; i++) widths.push(st.sw); });
+        patterns.push({ coil: c, mat, t: tt, strips: strips.map(st => ({ orderId: st.it.o.id, sw: st.sw, cut: st.cut, ori: st.ori, times: st.times, pieces: st.pieces, over: st.over, w: st.it.o.w, len: st.it.o.len })), widths, orders: [...new Set(strips.map(st => st.it.o.id))], run: Math.round(run), runKg: Math.round(runKg), lossW: Math.round(lossW), lossKg: Math.round(lossKg), useRatio: (c.width - lossW) / c.width, remnants: remn, minutes: Math.round(run / 1000 / equip.speed + widths.length * 1.5) });
       }
-      for (const d of Object.values(dem)) if (d.need > 1) shortages.push({ mat, t: tt, w: d.w, needLen: Math.round(d.need), kg: Math.round(kgOf(d.w, d.need, tt, mat)), orders: d.orders });
+      for (const it of items) if (it.rem > 0) shortages.push({ mat, t: tt, w: it.o.w, len: it.o.len, qty: it.rem, needLen: Math.round(it.o.len * it.rem), kg: Math.round(it.kgPer * it.rem), orders: [it.o.id] });
     }
     const minutes = patterns.reduce((s, p) => s + p.minutes, 0);
     const lead = shortages.length ? (opt.inboundDays || 14) : Math.max(2, Math.ceil(minutes / 480) + 1);
-    return { patterns, shortages, newRemnants, stats: { demandKg: Math.round(demandKg), usedKg: Math.round(usedKg), widthLossKg: Math.round(widthLossKg), scrapKg: Math.round(scrapKg.v), lossRate: usedKg + widthLossKg ? widthLossKg / (usedKg + widthLossKg) : 0, coils: patterns.length, remnantUsed: patterns.filter(p => p.coil.kind === 'remnant').length, cuts, minutes, leadDays: lead, coverage: demandKg ? Math.min(1, usedKg / demandKg) : 0 } };
+    return { orient, patterns, shortages, newRemnants, stats: { demandKg: Math.round(demandKg), usedKg: Math.round(usedKg), widthLossKg: Math.round(widthLossKg), scrapKg: Math.round(scrapKg.v), lossRate: usedKg + widthLossKg ? widthLossKg / (usedKg + widthLossKg) : 0, coils: patterns.length, remnantUsed: patterns.filter(p => p.coil.kind === 'remnant').length, cuts, minutes, leadDays: lead, coverage: demandKg ? Math.min(1, usedKg / demandKg) : 0, oriW: oriCount.W, oriH: oriCount.H } };
+  }
+  /* 세 기준(W · H · auto)을 같은 재고로 돌려 비교 */
+  function compareOrient(orders, inventory, equip, opt = {}) { const out = {}; for (const orient of ['W', 'H', 'auto']) out[orient] = combine(orders, JSON.parse(JSON.stringify(inventory)), equip, { ...opt, orient }); return out; }
+
+  /* ---------- B4. 표준가공비 (SteelTrade 가공의뢰 설계서 2022.08 — 가공비 ①~⑦ 구조 차용) ---------- */
+  // feeTable: { base:{'SUS':45,'CS-HR':35,'CS-CR':20}, cutExtra:[[5,0],[10,2],[16,5]], splitExtra:5, sketchExtra:3, sideTrim:2,
+  //             lenExtra:[[6096,0],[10000,5],[14000,10]], twExtra:3, smallLot:30, smallLotKg:10000, storagePer5d:3, freeStorage:7, feeRate:0.005 }
+  const FEE_DEFAULT = { base: { SUS: 45, 'CS-HR': 35, 'CS-CR': 20 }, cutExtra: [[5, 0], [10, 2], [16, 5], [99, 8]], splitExtra: 5, sketchExtra: 3, sideTrim: 2, lenExtra: [[6096, 0], [10000, 5], [14000, 10]], twExtra: 3, smallLot: 30, smallLotKg: 10000, storagePer5d: 3, freeStorage: 7, feeRate: 0.005 };
+  function matClass(mat, t) { return /304|316|S31803|240|SUS|STS/i.test(mat) ? 'SUS' : (t <= 3 ? 'CS-CR' : 'CS-HR'); }
+  function procFee(res, orders, feeTable) {
+    const F = Object.assign({}, FEE_DEFAULT, feeTable || {}); const rows = []; let totalKg = 0, total = 0;
+    const step = (tbl, v) => { for (const [lim, fee] of tbl) if (v <= lim) return fee; return tbl[tbl.length - 1][1]; };
+    const byId = Object.fromEntries(orders.map(o => [o.id, o]));
+    for (const p of res.patterns) {
+      const pos = (p.orders || []).map(id => byId[id]).filter(Boolean); const sdays = Math.max(...pos.map(o => o.storageDays || 0), 0); const splitMax = Math.max(...pos.map(o => o.split || 1), 1);
+      const kg = p.runKg; const cuts = p.widths.length + 1; const sketches = new Set(p.strips.map(st => st.cut)).size; const maxCut = Math.max(...p.strips.map(st => st.cut));
+      const items = [];
+      items.push(['① 재질별 기본 가공비', `${p.mat} (${matClass(p.mat, p.t)})`, F.base[matClass(p.mat, p.t)] || 35]);
+      items.push(['② CUTTING EXTRA', `CUTTING 수 ${cuts}`, step(F.cutExtra, cuts)]);
+      if (splitMax > 1) items.push(['② 등분작업 EXTRA', `${splitMax}등분 포장`, F.splitExtra]);
+      if (sketches > 1) items.push(['② 스케치사이즈 EXTRA', `사이즈 ${sketches}개 (길이 혼합)`, F.sketchExtra * (sketches - 1)]);
+      if (p.t <= 1.4 && p.lossW >= 15) items.push(['③ 사이드 작업 EXTRA', `t${p.t} · LOSS ${p.lossW}mm`, F.sideTrim]);
+      const lf = step(F.lenExtra, maxCut); if (lf) items.push(['③ 길이 EXTRA', `최대 정척 길이 ${maxCut}`, lf]);
+      if (p.t >= 2.5 && p.t <= 14.4 && p.coil.width >= 1600) items.push(['③ 두께/폭 EXTRA', `t${p.t} · 폭 ${p.coil.width}`, F.twExtra]);
+      if (kg < F.smallLotKg) items.push(['④ 소단중 (10톤 미만)', `${Math.round(kg).toLocaleString()} kg`, F.smallLot]);
+      if (sdays > F.freeStorage) items.push(['④ 보관료 (7일 초과)', `${sdays}일`, F.storagePer5d * Math.ceil((sdays - F.freeStorage) / 5)]);
+      const perKg = items.reduce((s, x) => s + x[2], 0); const amount = Math.round(perKg * kg); totalKg += kg; total += amount;
+      rows.push({ coil: p.coil.id, kg, items, perKg, amount, cuts, sketches });
+    }
+    const fee = Math.round(total * F.feeRate);
+    return { rows, totalKg: Math.round(totalKg), subtotal: total, fee, feeRate: F.feeRate, total: total + fee, perKg: totalKg ? Math.round((total + fee) / totalKg) : 0 };
   }
 
   /* ---------- B4. 추정 견적 ---------- */
-  // policy: {price:{'SUS304|2':4800,...} (원/kg), procPerTon, freight, remnantDiscount(0.1), remnantCredit(원/kg), margin}
+  // policy: {price:{'SUS304|2':4800,...} (원/kg), feeTable|procPerTon, freight, remnantDiscount(0.1), remnantCredit(원/kg), margin}
   function quote(res, policy, orders) {
     policy = Object.assign({ procPerTon: 45000, freight: 150000, remnantDiscount: 0.08, remnantCredit: 600, margin: 0.06, shortagePremium: 0.05 }, policy || {});
     let material = 0, remnantSave = 0; const lines = [];
     for (const p of res.patterns) { const key = p.mat + '|' + p.t; const unit = (policy.price && (policy.price[key] || policy.price[p.mat])) || 4500; const kg = p.runKg; const disc = p.coil.kind === 'remnant' ? policy.remnantDiscount : 0; material += kg * unit * (1 - disc); remnantSave += kg * unit * disc; lines.push({ coil: p.coil.id, kind: p.coil.kind, kg, unit, disc, amount: Math.round(kg * unit * (1 - disc)) }); }
-    const proc = (res.stats.usedKg + res.stats.widthLossKg) / 1000 * policy.procPerTon;
+    const procDetail = policy.feeTable !== undefined || policy.useFeeTable ? procFee(res, orders || [], policy.feeTable) : null;
+    const proc = procDetail ? procDetail.total : (res.stats.usedKg + res.stats.widthLossKg) / 1000 * policy.procPerTon;
     const scrapCredit = res.stats.scrapKg * (policy.scrapCredit || 300);
     let shortage = 0; for (const s of res.shortages) { const key = s.mat + '|' + s.t; const unit = (policy.price && (policy.price[key] || policy.price[s.mat])) || 4500; shortage += s.kg * unit * (1 + policy.shortagePremium); }
     const totKgQ = res.patterns.reduce((s, p) => s + p.runKg, 0) + res.shortages.reduce((s, x) => s + x.kg, 0);
@@ -119,7 +163,8 @@
     const subtotal = material + proc + shortage - scrapCredit; const total = Math.round(subtotal * (1 + policy.margin) + freight);
     const perOrder = {}; if (orders) { const totKg = orders.reduce((s, o) => s + kgOf(o.w, o.len, o.t, o.mat) * o.qty, 0) || 1; const common = total - Math.round(material * (1 + policy.margin)); // 가공·운송·부족·마진 등 공통분은 중량 비례
       for (const o of orders) { const kg = kgOf(o.w, o.len, o.t, o.mat) * o.qty; const unit = (policy.price && (policy.price[o.mat + '|' + o.t] || policy.price[o.mat])) || 4500; const amount = Math.round(kg * unit * (1 + policy.margin) + common * kg / totKg); perOrder[o.id] = { kg: Math.round(kg), amount, unit: Math.round(amount / Math.max(1, kg)) }; } }
-    return { material: Math.round(material), proc: Math.round(proc), freight: Math.round(freight), shortage: Math.round(shortage), scrapCredit: Math.round(scrapCredit), remnantSave: Math.round(remnantSave), margin: Math.round(subtotal * policy.margin), total, perKg: Math.round(total / Math.max(1, res.stats.demandKg)), leadDays: res.stats.leadDays, lines, perOrder, validDays: policy.validDays || 7 };
+    const days = res.stats.leadDays; const done = new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+    return { material: Math.round(material), proc: Math.round(proc), procDetail, freight: Math.round(freight), shortage: Math.round(shortage), scrapCredit: Math.round(scrapCredit), remnantSave: Math.round(remnantSave), margin: Math.round(subtotal * policy.margin), total, perKg: Math.round(total / Math.max(1, res.stats.demandKg)), leadDays: days, doneDate: done, lines, perOrder, validDays: policy.validDays || 7 };
   }
 
   /* ---------- B4. 임시 예약 ---------- */
@@ -148,11 +193,14 @@
   /* ---------- 패턴 SVG ---------- */
   function patternSVG(p, width = 420) {
     const s = (width - 10) / p.coil.width; const h = 56; let x = 5; let g = `<rect x="5" y="8" width="${p.coil.width * s}" height="${h}" fill="#EAF1FB" stroke="#C9D8EE"/>`;
-    const cols = ['#1B5FE0', '#3D82FF', '#6FA0FF', '#2F4A6B', '#8A6FD0', '#0E9F6E'];
-    p.widths.forEach((w, i) => { g += `<rect x="${x}" y="8" width="${w * s - 1}" height="${h}" fill="${cols[i % cols.length]}" fill-opacity=".85"/><text x="${x + w * s / 2}" y="${8 + h / 2 + 4}" font-size="10" text-anchor="middle" fill="#fff">${w}</text>`; x += w * s; });
+    const colW = ['#1B5FE0', '#3D82FF', '#6FA0FF', '#2F4A6B'], colH = ['#0E9F6E', '#2FB97F', '#5CCB9A', '#1C7A55'];
+    const strips = p.strips || p.widths.map(w => ({ sw: w, times: 1, ori: 'W', cut: 0 })); let i = 0;
+    for (const st of strips) { for (let k = 0; k < st.times; k++) { const col = st.ori === 'H' ? colH[i % 4] : colW[i % 4]; const wpx = st.sw * s; g += `<rect x="${x}" y="8" width="${wpx - 1}" height="${h}" fill="${col}" fill-opacity=".88"/>`;
+      if (st.ori === 'H' && st.cut) { for (let yy = 8; yy < 8 + h; yy += 10) g += `<line x1="${x}" y1="${yy}" x2="${x + wpx - 1}" y2="${yy}" stroke="#fff" stroke-opacity=".35"/>`; } else if (st.cut) { const n = Math.max(1, Math.min(6, Math.round(wpx / 14))); for (let j = 1; j < n; j++) g += `<line x1="${x + wpx * j / n}" y1="8" x2="${x + wpx * j / n}" y2="${8 + h}" stroke="#fff" stroke-opacity=".35"/>`; }
+      g += `<text x="${x + wpx / 2}" y="${8 + h / 2 - 2}" font-size="10" text-anchor="middle" fill="#fff" font-weight="700">${st.sw}</text>${st.cut ? `<text x="${x + wpx / 2}" y="${8 + h / 2 + 11}" font-size="8.5" text-anchor="middle" fill="#fff" fill-opacity=".9">${st.ori === 'H' ? '↕' : '↔'} ${st.cut}</text>` : ''}`; x += wpx; i++; } }
     if (p.lossW > 0) g += `<rect x="${x}" y="8" width="${p.lossW * s}" height="${h}" fill="url(#hatch)"/><text x="${x + p.lossW * s / 2}" y="${8 + h / 2 + 4}" font-size="9" text-anchor="middle" fill="#5C6B82">${p.lossW}</text>`;
-    return `<svg viewBox="0 0 ${width} ${h + 30}" width="${width}" style="max-width:100%;height:auto"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#8A99B0" stroke-width="2"/></pattern></defs>${g}<text x="5" y="${h + 24}" font-size="10" fill="#5C6B82">${p.coil.id} · ${p.coil.width}폭 ${p.coil.kind === 'remnant' ? '잔재' : '모재'} · 런 ${(p.run / 1000).toFixed(1)}m · 손실 ${(100 * (1 - p.useRatio)).toFixed(1)}%</text></svg>`;
+    return `<svg viewBox="0 0 ${width} ${h + 30}" width="${width}" style="max-width:100%;height:auto"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#8A99B0" stroke-width="2"/></pattern></defs>${g}<text x="5" y="${h + 24}" font-size="10" fill="#5C6B82">${p.coil.id} · ${p.coil.width}폭 ${p.coil.kind === 'remnant' ? '잔재' : '모재'} · 런 ${(p.run / 1000).toFixed(1)}m · 손실 ${(100 * (1 - p.useRatio)).toFixed(1)}%${p.strips ? ' · ' + p.strips.map(st => `${st.ori === 'H' ? '길이기준' : '폭기준'} ${st.sw}×${st.cut}×${st.pieces}매`).join(', ') : ''}</text></svg>`;
   }
 
-  global.Coil = { normalize, stripsFromPieces, combine, quote, reserve, release, confirm, plan, patternSVG, kgOf, DENS };
+  global.Coil = { normalize, stripsFromPieces, combine, compareOrient, quote, procFee, FEE_DEFAULT, matClass, reserve, release, confirm, plan, patternSVG, kgOf, DENS };
 })(typeof window !== 'undefined' ? window : globalThis);

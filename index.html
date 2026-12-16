@@ -21,7 +21,7 @@
 <header class="hdr">
   <a class="logo" href="index.html"><i>材</i>자재<b>톡</b></a><span class="sub">× 커팅플랜 통합 프로토타입 (jjtalk-cp)</span>
   <nav class="gnb"><a class="gnb-tab" href="buyer/index.html">구매사</a><a class="gnb-tab" href="coil/index.html">코일센터</a><a class="gnb-tab" href="admin/index.html">백오피스</a></nav>
-  <div class="util"><span class="pill blue">2026-12-08 · v0.1</span></div>
+  <div class="util"><span class="pill blue">2026-12-16 · v0.2</span></div>
 </header>
 
 <section class="hero">
@@ -32,7 +32,7 @@
 <main class="wrap">
   <div class="apps">
     <div class="appc"><div class="who">BUYER · 구성 A + C1 · C2</div><h2>구매사 — 자재톡 구매의뢰</h2><ul><li>기존 구매의뢰 결과 화면에 <b>「도면 기반 판재 산정」 탭</b> 추가 (6단계 스테퍼)</li><li>판재 식별 → 절단방식·재질·두께 그룹 → C등급 확인 큐 → 표준/커스텀/혼합 비교</li><li>결과가 <b>판재 라인 · 코일 라인</b>으로 구매요청 목록에 합류</li><li>「통합 견적 비교」 탭: 판재 공급사 vs 입점 코일센터 실질 비용</li></ul><a class="btn primary go" href="buyer/index.html">구매사 화면 열기 →</a></div>
-    <div class="appc"><div class="who">COIL CENTER · 구성 B1~B6</div><h2>코일센터 앱</h2><ul><li>다채널 주문함(자재톡·이메일·팩스·메신저·전화) → 표준 주문 데이터, 누락 자동 질문</li><li>재고(모재·잔재·예약·결함) · 엑셀 업로드 또는 API 동기화</li><li>재고 기반 <b>폭·길이 조합</b> → 추정 견적 승인·회신 → 임시 예약</li><li>누적 수요 → <b>모재 발주 계획</b> · 설비·단가 정책 · 자재톡 입점 토글</li></ul><a class="btn primary go" href="coil/index.html">코일센터 앱 열기 →</a></div>
+    <div class="appc"><div class="who">COIL CENTER · 구성 B1~B6</div><h2>코일센터 앱</h2><ul><li>다채널 주문함(자재톡·이메일·팩스·메신저·전화) → 표준 주문 데이터, 누락 자동 질문</li><li>재고(모재·잔재·예약·결함) · 엑셀 업로드 또는 API 동기화</li><li>재고 기반 <b>폭·길이 조합</b> — 코일마다 폭 기준(SKELP) · 길이 기준(SHEET) · 자동 세 절단 기준 비교 → 표준가공비(①~⑦) 견적 승인·회신 → 임시 예약</li><li>누적 수요 → <b>모재 발주 계획</b> · 설비·단가 정책 · 자재톡 입점 토글</li></ul><a class="btn primary go" href="coil/index.html">코일센터 앱 열기 →</a></div>
     <div class="appc"><div class="who">PLATFORM ADMIN · 구성 B6 · C1 · C2 · C3 · A5</div><h2>플랫폼 백오피스</h2><ul><li>기존 admin.html 메뉴 아래 <b>「판재 · 코일」 그룹</b> 추가</li><li>판매사(코일센터) 입점·재고 연동 상태, 수요 라우팅</li><li>판재·코일 통합 견적 모니터, 엔진 API 호출 로그</li><li>규칙 보정(A5): CP·PO 대조 파라미터 승인 이력</li></ul><a class="btn primary go" href="admin/index.html">백오피스 열기 →</a></div>
   </div>
 
@@ -47,7 +47,7 @@
 ├─ <i>engine/</i>                   <em>★ 자재톡 소유 · 센터는 사용권 (C3: 엔진 API 분리)</em>
 │   ├─ nest.js                <em>판재 네스팅 (cp-kdm 에서 분리) — BLF · 셸프 · 표준/커스텀/혼합  [A4]</em>
 │   ├─ por.js                 <em>조각 생성 · 그룹핑 · A/B/C 민감도 · 라인 생성 · 통합 비교  [A1~A4 · C1 · C2]</em>
-│   └─ coil.js                <em>주문 표준화 · 폭·길이 조합 · 견적 · 예약 · 발주 계획  [B1~B5]</em>
+│   └─ coil.js                <em>주문 표준화 · 폭/길이 기준 조합(W·H·auto) · 표준가공비 · 견적 · 예약 · 발주 계획  [B1~B5]</em>
 ├─ <i>buyer/</i>   index.html · app.js   <em>구매사 (자재톡 구매의뢰 + 판재 산정 + 통합 견적)</em>
 ├─ <i>coil/</i>    index.html · app.js   <em>코일센터 앱 (센터 전용 SW — 맞춤 개발 대상)</em>
 └─ <i>admin/</i>   index.html · app.js   <em>플랫폼 백오피스 (판재·코일 운영)</em></div>
@@ -80,7 +80,7 @@
   <div class="sec-h"><h2>데모 시나리오 (발명신고서 8.2 실시예 재현)</h2></div>
   <div class="grid g3">
     <div class="card tight"><h3><span class="ic">1</span>도면 → 판재·코일 라인 → 통합 견적</h3><p class="sm muted" style="margin:0">구매사 화면 ▸ 도면 기반 판재 산정 탭 ▸ S-2120 선택 ▸ AI 분석 ▸ ③에서 A240-304 t6/t8 그룹을 “둘 다” ▸ ⑥ 견적 요청 ▸ 통합 견적 비교에서 코일센터 견적과 판재 견적 비교</p></div>
-    <div class="card tight"><h3><span class="ic">2</span>다채널 주문 묶음 조합</h3><p class="sm muted" style="margin:0">코일센터 앱 ▸ 주문함에서 이메일·팩스·메신저 주문 확인(누락 질문 답변) ▸ 폭·길이 조합: 묶음 vs 한 건씩 코일 수·손실 비교 ▸ 견적 승인 → 임시 예약 → 수주/실주</p></div>
+    <div class="card tight"><h3><span class="ic">2</span>다채널 주문 묶음 조합</h3><p class="sm muted" style="margin:0">코일센터 앱 ▸ 주문함에서 이메일·팩스·메신저 주문 확인(누락 질문 답변) ▸ 폭·길이 조합: 폭 기준·길이 기준·자동 세 결과 비교, 묶음 vs 한 건씩 ▸ 표준가공비 ①~⑦ 견적 승인 → 임시 예약 → 수주/실주</p></div>
     <div class="card tight"><h3><span class="ic">3</span>모재 발주 계획</h3><p class="sm muted" style="margin:0">코일센터 앱 ▸ 모재 발주 계획: 확정·파이프라인·재고·입고 예정 합산 → 재질·두께별 부족량, 누적 폭 분포에 맞는 모재 폭, MOQ·리드타임 반영 발주안 · 장기 잔재 소진 우선</p></div>
   </div>
 </main>
