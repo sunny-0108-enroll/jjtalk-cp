@@ -17,7 +17,7 @@ h1,h2,h3,h4{margin:0;font-weight:800;letter-spacing:-.01em}
 /* ---------- header (자재톡 공통) ---------- */
 .hdr{position:sticky;top:0;z-index:50;height:var(--header-h);background:var(--paper);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 24px;gap:18px}
 .hdr .logo{display:flex;align-items:center;gap:8px;font-weight:900;font-size:19px;color:var(--ink);letter-spacing:-.02em}
-.hdr .logo i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--steel),var(--signal));display:inline-grid;place-items:center;color:#fff;font-style:normal;font-size:13px;font-weight:900}
+.hdr .logo img{height:38px;width:auto;display:block}
 .hdr .logo b{color:var(--signal)}
 .hdr .sub{color:var(--signal);font-weight:700;font-size:14px;margin-left:4px}
 .gnb{display:flex;gap:4px;margin:0 auto}

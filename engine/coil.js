@@ -59,18 +59,22 @@
   function stripOptions(it, avail, coilWidth, orient, trim) {
     const o = it.o, out = []; const force = o.orient || (o.proc === '슬리팅' ? 'W' : null); const want = force || orient;
     const full = v => Math.abs(v - coilWidth) <= 2 * trim; // 풀폭 주문은 트림 없이
-    if ((want === 'W' || want === 'auto') && (o.w <= avail || full(o.w))) out.push({ it, sw: o.w, cut: o.len, ori: 'W', full: full(o.w) });
-    if ((want === 'H' || want === 'auto') && o.proc !== '슬리팅' && o.len !== o.w && (o.len <= avail || full(o.len))) out.push({ it, sw: o.len, cut: o.w, ori: 'H', full: full(o.len) });
+    const skelp = it.unit === 'len'; // SKELP(슬리팅) 주문: 길이 방향 정척 없음, 폭 스트립을 총 길이만큼
+    if ((want === 'W' || want === 'auto' || skelp) && (o.w <= avail || full(o.w))) out.push({ it, sw: o.w, cut: skelp ? 0 : o.len, ori: 'W', full: full(o.w), skelp });
+    if (!skelp && (want === 'H' || want === 'auto') && o.len !== o.w && (o.len <= avail || full(o.len))) out.push({ it, sw: o.len, cut: o.w, ori: 'H', full: full(o.len), skelp: false });
     return out;
   }
   function combine(orders, inventory, equip, opt = {}) {
-    equip = Object.assign({ minSlit: 50, knives: 12, edgeTrim: 10, speed: 60 }, equip || {}); const orient = opt.orient || 'auto'; const minRem = opt.minRemnant || 150;
+    equip = Object.assign({ minSlit: 50, knives: 12, edgeTrim: 10, speed: 60 }, equip || {}); const mode = opt.orient || 'auto'; const mix = mode === 'mix';
+    const orient = mix ? 'auto' : mode; const minRem = opt.minRemnant || 150;
+    const multi = opt.multi ?? mix;      // 복합: 한 코일을 길이 방향으로 여러 패턴 구간으로 나눠 사용 (잔여 길이 재투입)
+    const mixTypes = opt.mixTypes ?? mix; // 복합: 한 패턴 안에 SHEET(정척)와 SKELP(슬리팅) 스트립 혼합 허용
     const groups = {}; for (const o of orders) { if (o.missing && o.missing.length) continue; (groups[o.mat + '|' + o.t] = groups[o.mat + '|' + o.t] || []).push(o); }
     const patterns = [], used = {}, shortages = [], newRemnants = [], scrapKg = { v: 0 }; let widthLossKg = 0, usedKg = 0, demandKg = 0, cuts = 0; const oriCount = { W: 0, H: 0 };
     for (const key in groups) {
       const [mat, t] = key.split('|'); const tt = +t; const gos = groups[key];
       // 수요: 주문별 남은 매수(정척) / 슬리팅 주문은 len = 총 길이, qty 1
-      const items = gos.map(o => { const q = opt.useMax ? (o.qtyMax || o.qty) : o.qty; demandKg += kgOf(o.w, o.len, tt, mat) * q; return { o, rem: q, kgPer: kgOf(o.w, o.len, tt, mat) }; });
+      const items = gos.map(o => { const q = opt.useMax ? (o.qtyMax || o.qty) : o.qty; demandKg += kgOf(o.w, o.len, tt, mat) * q; const skelp = o.procType === 'SKELP' || o.proc === '슬리팅'; return skelp ? { o, rem: o.len * q, unit: 'len', kgPer: kgOf(o.w, 1, tt, mat) } : { o, rem: q, unit: 'pcs', kgPer: kgOf(o.w, o.len, tt, mat) }; });
       let coils = inventory.filter(c => c.mat === mat && +c.t === tt && !c.reserved && c.kg > 0);
       const needMaker = gos.find(o => o.maker); if (needMaker) coils = coils.filter(c => c.maker === needMaker.maker);
       coils.sort((a, b) => (a.kind === 'remnant' ? 0 : 1) - (b.kind === 'remnant' ? 0 : 1) || (b.age || 0) - (a.age || 0) || a.width - b.width);
@@ -83,41 +87,64 @@
           // 1차 스트립 후보마다 패턴을 만들고 점수가 가장 높은 패턴 선택 (재고 코일 기준 조합)
           for (const p1 of opts) {
             const strips = []; let remW = p1.full ? 0 : avail; const maxK = equip.knives - 1;
-            const t1 = p1.full ? 1 : Math.max(1, Math.min(Math.floor(avail / p1.sw), maxK, p1.it.rem));
-            const run = Math.max(100, Math.min(lenAvail, Math.ceil(p1.it.rem / t1) * p1.cut));
-            if (run < p1.cut) continue; // 코일 길이가 한 장 길이도 안 됨
+            const t1 = p1.full ? 1 : Math.max(1, Math.min(Math.floor(avail / p1.sw), maxK, p1.skelp ? maxK : p1.it.rem)); // SKELP: 폭을 최대한 채우고 런 길이로 수량 맞춤
+            const run = p1.skelp ? Math.max(100, Math.min(lenAvail, Math.ceil(p1.it.rem / t1))) : Math.max(100, Math.min(lenAvail, Math.ceil(p1.it.rem / t1) * p1.cut));
+            if (!p1.skelp && run < p1.cut) continue; // 코일 길이가 한 장 길이도 안 됨
             strips.push({ ...p1, times: t1 }); remW -= p1.full ? 0 : t1 * p1.sw; let k = t1;
-            const others = opts.filter(x => x !== p1 && x.it !== p1.it && !x.full && x.cut <= run).sort((a, b) => b.it.rem * b.it.kgPer - a.it.rem * a.it.kgPer);
+            const others = opts.filter(x => x !== p1 && x.it !== p1.it && !x.full && (x.skelp || x.cut <= run) && (mixTypes || !!x.skelp === !!p1.skelp)).sort((a, b) => b.it.rem * b.it.kgPer - a.it.rem * a.it.kgPer);
             const taken = new Set([p1.it]);
-            for (const x of others) { if (taken.has(x.it) || k >= maxK) continue; const perStrip = Math.floor(run / x.cut); if (perStrip < 1) continue; const times = Math.min(Math.floor(remW / x.sw), maxK - k, Math.max(1, Math.ceil(x.it.rem / perStrip))); if (times < 1) continue; strips.push({ ...x, times }); remW -= times * x.sw; k += times; taken.add(x.it); }
+            for (const x of others) { if (taken.has(x.it) || k >= maxK) continue; const perStrip = x.skelp ? run : Math.floor(run / x.cut); if (perStrip < 1) continue; const times = Math.min(Math.floor(remW / x.sw), maxK - k, Math.max(1, Math.ceil(x.it.rem / perStrip))); if (times < 1) continue; strips.push({ ...x, times }); remW -= times * x.sw; k += times; taken.add(x.it); }
             const usedW = c.width - (p1.full ? 0 : 2 * equip.edgeTrim) - remW; const lossW = c.width - usedW; const useRatio = usedW / c.width;
             // 생산 매수·과생산
-            let served = 0, overArea = 0; for (const st of strips) { const pcs = st.times * Math.floor(run / st.cut); const take = Math.min(pcs, st.it.rem); served += take * st.it.kgPer; overArea += (pcs - take) * st.sw * st.cut; }
+            let served = 0, overArea = 0; for (const st of strips) { const pcs = st.skelp ? st.times * run : st.times * Math.floor(run / st.cut); const take = Math.min(pcs, st.it.rem); served += take * st.it.kgPer; overArea += (pcs - take) * st.sw * (st.skelp ? 1 : st.cut); }
             const score = useRatio * 100 + (c.kind === 'remnant' ? 25 + Math.min(10, (c.age || 0) / 30) : 0) + Math.min(served / 300, 12) - (remW >= equip.minSlit && remW < minRem ? 15 : 0) - (overArea > 0 ? Math.min(10, overArea * tt * DENS(mat) * 1e-6 / 50) : 0);
             if (!best || score > best.score) best = { c, strips, run, lossW, remW, score, lenAvail, overArea, useRatio };
           }
         }
         if (!best) break;
         const { c, strips, run, lossW, remW, lenAvail, overArea } = best; used[c.id] = true;
-        for (const st of strips) { const pcs = st.times * Math.floor(run / st.cut); st.pieces = Math.min(pcs, st.it.rem); st.over = pcs - st.pieces; st.it.rem -= st.pieces; oriCount[st.ori] += st.times; }
+        for (const st of strips) { const pcs = st.skelp ? st.times * run : st.times * Math.floor(run / st.cut); st.pieces = Math.min(pcs, st.it.rem); st.over = pcs - st.pieces; st.it.rem -= st.pieces; oriCount[st.ori] += st.times; }
         const runKg = kgOf(c.width, run, tt, mat); const lossKg = kgOf(lossW, run, tt, mat); const leftLen = lenAvail - run;
         usedKg += runKg - lossKg; widthLossKg += lossKg; cuts += strips.reduce((s, st) => s + st.times, 0) + 1;
         const remn = []; if (leftLen > 500) { const rk = kgOf(c.width, leftLen, tt, mat); remn.push({ fromCoil: c.id, mat, t: tt, width: c.width, kg: rk, kind: 'remnant', note: '길이 잔여' });
-          if (!c.virtual) coils.push({ ...c, id: c.id + '·잔여', kg: rk, kind: c.kind === 'remnant' ? 'remnant' : 'master', virtual: true, parent: c.id }); }
+          if (multi) coils.push({ ...c, id: (c.parent || c.id) + '·' + ((c.seg || 1) + 1) + '구간', kg: rk, kind: c.kind === 'remnant' ? 'remnant' : 'master', virtual: true, parent: c.parent || c.id, seg: (c.seg || 1) + 1 }); }
         if (remW >= minRem && run > 500) remn.push({ fromCoil: c.id, mat, t: tt, width: remW, kg: kgOf(remW, run, tt, mat), kind: 'remnant', note: '폭 잔여 스트립' }); else if (remW > 0) scrapKg.v += kgOf(remW, run, tt, mat);
         if (overArea > 0) { const okg = overArea * tt * DENS(mat) * 1e-6; if (okg > 5) remn.push({ fromCoil: c.id, mat, t: tt, width: 0, kg: okg, kind: 'strip', note: '과생산 매수' }); }
         newRemnants.push(...remn);
         const widths = []; strips.forEach(st => { for (let i = 0; i < st.times; i++) widths.push(st.sw); });
-        patterns.push({ coil: c, mat, t: tt, strips: strips.map(st => ({ orderId: st.it.o.id, sw: st.sw, cut: st.cut, ori: st.ori, times: st.times, pieces: st.pieces, over: st.over, w: st.it.o.w, len: st.it.o.len })), widths, orders: [...new Set(strips.map(st => st.it.o.id))], run: Math.round(run), runKg: Math.round(runKg), lossW: Math.round(lossW), lossKg: Math.round(lossKg), useRatio: (c.width - lossW) / c.width, remnants: remn, minutes: Math.round(run / 1000 / equip.speed + widths.length * 1.5) });
+        patterns.push({ coil: c, parent: c.parent || c.id, seg: c.seg || 1, mat, t: tt, strips: strips.map(st => ({ orderId: st.it.o.id, sw: st.sw, cut: st.cut, ori: st.ori, skelp: !!st.skelp, unit: st.it.unit, times: st.times, pieces: st.pieces, over: st.over, w: st.it.o.w, len: st.it.o.len })), widths, orders: [...new Set(strips.map(st => st.it.o.id))], run: Math.round(run), runKg: Math.round(runKg), lossW: Math.round(lossW), lossKg: Math.round(lossKg), useRatio: (c.width - lossW) / c.width, remnants: remn, minutes: Math.round(run / 1000 / equip.speed + widths.length * 1.5) });
       }
-      for (const it of items) if (it.rem > 0) shortages.push({ mat, t: tt, w: it.o.w, len: it.o.len, qty: it.rem, needLen: Math.round(it.o.len * it.rem), kg: Math.round(it.kgPer * it.rem), orders: [it.o.id] });
+      for (const it of items) if (it.rem > 0) shortages.push({ mat, t: tt, w: it.o.w, len: it.o.len, qty: it.unit === 'len' ? 1 : it.rem, unit: it.unit, remLen: it.unit === 'len' ? Math.round(it.rem) : null, needLen: Math.round(it.unit === 'len' ? it.rem : it.o.len * it.rem), kg: Math.round(it.kgPer * it.rem), orders: [it.o.id] });
     }
     const minutes = patterns.reduce((s, p) => s + p.minutes, 0);
     const lead = shortages.length ? (opt.inboundDays || 14) : Math.max(2, Math.ceil(minutes / 480) + 1);
-    return { orient, patterns, shortages, newRemnants, stats: { demandKg: Math.round(demandKg), usedKg: Math.round(usedKg), widthLossKg: Math.round(widthLossKg), scrapKg: Math.round(scrapKg.v), lossRate: usedKg + widthLossKg ? widthLossKg / (usedKg + widthLossKg) : 0, coils: patterns.length, remnantUsed: patterns.filter(p => p.coil.kind === 'remnant').length, cuts, minutes, leadDays: lead, coverage: demandKg ? Math.min(1, usedKg / demandKg) : 0, oriW: oriCount.W, oriH: oriCount.H } };
+    // 코일별 수율 (사용 면적 / 사용 길이 × 코일 폭)
+    const byCoil = {}; for (const p of patterns) { const b = byCoil[p.parent] = byCoil[p.parent] || { coil: p.parent, width: p.coil.width, mat: p.mat, t: p.t, kind: (p.coil.kind), runs: 0, usedA: 0, totA: 0, segs: 0 }; b.runs += p.run; b.segs++; b.totA += p.run * p.coil.width; b.usedA += p.strips.reduce((a, st) => a + st.sw * (st.skelp ? st.pieces : st.pieces * st.cut), 0); }
+    for (const k in byCoil) byCoil[k].yield = byCoil[k].totA ? byCoil[k].usedA / byCoil[k].totA : 0;
+    const totA = Object.values(byCoil).reduce((a, b) => a + b.totA, 0), usedA = Object.values(byCoil).reduce((a, b) => a + b.usedA, 0);
+    return { orient: mode, multi, mixTypes, byCoil, patterns, shortages, newRemnants, stats: { yield: totA ? usedA / totA : 0, segments: patterns.length, coilsUsed: Object.keys(byCoil).length, demandKg: Math.round(demandKg), usedKg: Math.round(usedKg), widthLossKg: Math.round(widthLossKg), scrapKg: Math.round(scrapKg.v), lossRate: usedKg + widthLossKg ? widthLossKg / (usedKg + widthLossKg) : 0, coils: patterns.length, remnantUsed: patterns.filter(p => p.coil.kind === 'remnant').length, cuts, minutes, leadDays: lead, coverage: demandKg ? Math.min(1, usedKg / demandKg) : 0, oriW: oriCount.W, oriH: oriCount.H } };
   }
   /* 세 기준(W · H · auto)을 같은 재고로 돌려 비교 */
-  function compareOrient(orders, inventory, equip, opt = {}) { const out = {}; for (const orient of ['W', 'H', 'auto']) out[orient] = combine(orders, JSON.parse(JSON.stringify(inventory)), equip, { ...opt, orient }); return out; }
+  function compareOrient(orders, inventory, equip, opt = {}) { const out = {}; for (const orient of ['W', 'H', 'auto', 'mix']) out[orient] = combine(orders, JSON.parse(JSON.stringify(inventory)), equip, { ...opt, orient }); return out; }
+
+  /* ---------- 코일 맵: 한 코일(모재)의 폭 × 길이 2D 사용 현황 (복합 절단 시각화) ---------- */
+  function coilMapSVG(res, parentId, width = 760) {
+    const ps = res.patterns.filter(p => p.parent === parentId).sort((a, b) => a.seg - b.seg); if (!ps.length) return '';
+    const cw = ps[0].coil.width; const totalRun = ps.reduce((a, p) => a + p.run, 0); const info = res.byCoil[parentId];
+    const H = 150, left = 54, top = 18; const s = (width - left - 10) / totalRun; const sy = H / cw;
+    let g = `<rect x="${left}" y="${top}" width="${totalRun * s}" height="${H}" fill="#EEF2F7" stroke="#C9D8EE"/>`; let x = left;
+    const colW = ['#1B5FE0', '#3D82FF', '#6FA0FF', '#2F4A6B'], colH = ['#0E9F6E', '#2FB97F', '#5CCB9A', '#1C7A55'], colS = ['#8A6FD0', '#A48FE0', '#7259C2'];
+    ps.forEach((p, pi) => { const w = p.run * s; let y = top + (p.coil.width - (p.strips.some(st => st.full) ? p.coil.width : (p.coil.width - 0))) * 0; y = top; let i = 0;
+      g += `<rect x="${x}" y="${top}" width="${w}" height="${H}" fill="none" stroke="#16335C" stroke-dasharray="3 2"/><text x="${x + w / 2}" y="${top + H + 14}" font-size="9.5" text-anchor="middle" fill="#5C6B82">${p.seg}구간 · ${(p.run / 1000).toFixed(1)}m · 손실 ${p.lossW}mm</text>`;
+      for (const st of p.strips) { for (let k = 0; k < st.times; k++) { const h = st.sw * sy; const col = st.skelp ? colS[i % 3] : st.ori === 'H' ? colH[i % 4] : colW[i % 4];
+          g += `<rect x="${x}" y="${y}" width="${w - 0.5}" height="${h - 0.6}" fill="${col}" fill-opacity=".85"/>`;
+          if (!st.skelp && st.cut) { const n = Math.max(1, Math.floor(p.run / st.cut)); const step = st.cut * s; if (step > 3) for (let j = 1; j < n && j < 60; j++) g += `<line x1="${x + step * j}" y1="${y}" x2="${x + step * j}" y2="${y + h - 0.6}" stroke="#fff" stroke-opacity=".55"/>`; }
+          if (h > 9 && w > 36) g += `<text x="${x + 3}" y="${y + Math.min(h, 12) - 2}" font-size="8" fill="#fff">${st.sw}${st.skelp ? ' SKELP' : (st.ori === 'H' ? ' ↕' : ' ↔') + st.cut}</text>`; y += h; i++; } }
+      if (p.lossW > 0) { g += `<rect x="${x}" y="${y}" width="${w - 0.5}" height="${p.lossW * sy}" fill="url(#hatch2)"/>`; }
+      x += w; });
+    g += `<text x="${left - 4}" y="${top + 10}" font-size="9" text-anchor="end" fill="#5C6B82">${cw}</text><text x="${left - 4}" y="${top + H}" font-size="9" text-anchor="end" fill="#5C6B82">0</text>`;
+    return `<svg viewBox="0 0 ${width} ${H + 40}" width="${width}" style="max-width:100%;height:auto"><defs><pattern id="hatch2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#8A99B0" stroke-width="2"/></pattern></defs><text x="${left}" y="11" font-size="10.5" font-weight="700" fill="#16335C">${parentId} · ${info.mat} t${info.t} · ${cw}폭 ${info.kind === 'remnant' ? '잔재' : '모재'} · 사용 길이 ${(totalRun / 1000).toFixed(1)}m · ${ps.length}구간 · 수율 ${(info.yield * 100).toFixed(1)}%</text>${g}</svg>`;
+  }
 
   /* ---------- B4. 표준가공비 (SteelTrade 가공의뢰 설계서 2022.08 — 가공비 ①~⑦ 구조 차용) ---------- */
   // feeTable: { base:{'SUS':45,'CS-HR':35,'CS-CR':20}, cutExtra:[[5,0],[10,2],[16,5]], splitExtra:5, sketchExtra:3, sideTrim:2,
@@ -130,10 +157,10 @@
     const byId = Object.fromEntries(orders.map(o => [o.id, o]));
     for (const p of res.patterns) {
       const pos = (p.orders || []).map(id => byId[id]).filter(Boolean); const sdays = Math.max(...pos.map(o => o.storageDays || 0), 0); const splitMax = Math.max(...pos.map(o => o.split || 1), 1);
-      const kg = p.runKg; const cuts = p.widths.length + 1; const sketches = new Set(p.strips.map(st => st.cut)).size; const maxCut = Math.max(...p.strips.map(st => st.cut));
+      const kg = p.runKg; const cuts = p.widths.length + 1; const sheetCuts = p.strips.filter(st => st.cut > 0).map(st => st.cut); const sketches = new Set(sheetCuts).size; const maxCut = sheetCuts.length ? Math.max(...sheetCuts) : 0; const skelpOnly = !sheetCuts.length;
       const items = [];
       items.push(['① 재질별 기본 가공비', `${p.mat} (${matClass(p.mat, p.t)})`, F.base[matClass(p.mat, p.t)] || 35]);
-      items.push(['② CUTTING EXTRA', `CUTTING 수 ${cuts}`, step(F.cutExtra, cuts)]);
+      items.push([skelpOnly ? '② SKELP CUTTING EXTRA' : '② CUTTING EXTRA', `CUTTING 수 ${cuts}${skelpOnly ? ' (슬리팅)' : ''}`, step(F.cutExtra, cuts)]);
       if (splitMax > 1) items.push(['② 등분작업 EXTRA', `${splitMax}등분 포장`, F.splitExtra]);
       if (sketches > 1) items.push(['② 스케치사이즈 EXTRA', `사이즈 ${sketches}개 (길이 혼합)`, F.sketchExtra * (sketches - 1)]);
       if (p.t <= 1.4 && p.lossW >= 15) items.push(['③ 사이드 작업 EXTRA', `t${p.t} · LOSS ${p.lossW}mm`, F.sideTrim]);
@@ -195,12 +222,12 @@
     const s = (width - 10) / p.coil.width; const h = 56; let x = 5; let g = `<rect x="5" y="8" width="${p.coil.width * s}" height="${h}" fill="#EAF1FB" stroke="#C9D8EE"/>`;
     const colW = ['#1B5FE0', '#3D82FF', '#6FA0FF', '#2F4A6B'], colH = ['#0E9F6E', '#2FB97F', '#5CCB9A', '#1C7A55'];
     const strips = p.strips || p.widths.map(w => ({ sw: w, times: 1, ori: 'W', cut: 0 })); let i = 0;
-    for (const st of strips) { for (let k = 0; k < st.times; k++) { const col = st.ori === 'H' ? colH[i % 4] : colW[i % 4]; const wpx = st.sw * s; g += `<rect x="${x}" y="8" width="${wpx - 1}" height="${h}" fill="${col}" fill-opacity=".88"/>`;
+    for (const st of strips) { for (let k = 0; k < st.times; k++) { const col = st.skelp ? ['#8A6FD0', '#A48FE0', '#7259C2', '#B9A8EA'][i % 4] : st.ori === 'H' ? colH[i % 4] : colW[i % 4]; const wpx = st.sw * s; g += `<rect x="${x}" y="8" width="${wpx - 1}" height="${h}" fill="${col}" fill-opacity=".88"/>`;
       if (st.ori === 'H' && st.cut) { for (let yy = 8; yy < 8 + h; yy += 10) g += `<line x1="${x}" y1="${yy}" x2="${x + wpx - 1}" y2="${yy}" stroke="#fff" stroke-opacity=".35"/>`; } else if (st.cut) { const n = Math.max(1, Math.min(6, Math.round(wpx / 14))); for (let j = 1; j < n; j++) g += `<line x1="${x + wpx * j / n}" y1="8" x2="${x + wpx * j / n}" y2="${8 + h}" stroke="#fff" stroke-opacity=".35"/>`; }
-      g += `<text x="${x + wpx / 2}" y="${8 + h / 2 - 2}" font-size="10" text-anchor="middle" fill="#fff" font-weight="700">${st.sw}</text>${st.cut ? `<text x="${x + wpx / 2}" y="${8 + h / 2 + 11}" font-size="8.5" text-anchor="middle" fill="#fff" fill-opacity=".9">${st.ori === 'H' ? '↕' : '↔'} ${st.cut}</text>` : ''}`; x += wpx; i++; } }
+      g += `<text x="${x + wpx / 2}" y="${8 + h / 2 - 2}" font-size="10" text-anchor="middle" fill="#fff" font-weight="700">${st.sw}</text>${st.cut ? `<text x="${x + wpx / 2}" y="${8 + h / 2 + 11}" font-size="8.5" text-anchor="middle" fill="#fff" fill-opacity=".9">${st.ori === 'H' ? '↕' : '↔'} ${st.cut}</text>` : (st.skelp ? `<text x="${x + wpx / 2}" y="${8 + h / 2 + 11}" font-size="8.5" text-anchor="middle" fill="#fff" fill-opacity=".9">SKELP</text>` : '')}`; x += wpx; i++; } }
     if (p.lossW > 0) g += `<rect x="${x}" y="8" width="${p.lossW * s}" height="${h}" fill="url(#hatch)"/><text x="${x + p.lossW * s / 2}" y="${8 + h / 2 + 4}" font-size="9" text-anchor="middle" fill="#5C6B82">${p.lossW}</text>`;
-    return `<svg viewBox="0 0 ${width} ${h + 30}" width="${width}" style="max-width:100%;height:auto"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#8A99B0" stroke-width="2"/></pattern></defs>${g}<text x="5" y="${h + 24}" font-size="10" fill="#5C6B82">${p.coil.id} · ${p.coil.width}폭 ${p.coil.kind === 'remnant' ? '잔재' : '모재'} · 런 ${(p.run / 1000).toFixed(1)}m · 손실 ${(100 * (1 - p.useRatio)).toFixed(1)}%${p.strips ? ' · ' + p.strips.map(st => `${st.ori === 'H' ? '길이기준' : '폭기준'} ${st.sw}×${st.cut}×${st.pieces}매`).join(', ') : ''}</text></svg>`;
+    return `<svg viewBox="0 0 ${width} ${h + 30}" width="${width}" style="max-width:100%;height:auto"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#8A99B0" stroke-width="2"/></pattern></defs>${g}<text x="5" y="${h + 24}" font-size="10" fill="#5C6B82">${p.coil.id} · ${p.coil.width}폭 ${p.coil.kind === 'remnant' ? '잔재' : '모재'} · 런 ${(p.run / 1000).toFixed(1)}m · 손실 ${(100 * (1 - p.useRatio)).toFixed(1)}%${p.strips ? ' · ' + p.strips.map(st => st.skelp ? `SKELP ${st.sw}폭 ${(st.pieces / 1000).toFixed(0)}m` : `${st.ori === 'H' ? '길이기준' : '폭기준'} ${st.sw}×${st.cut}×${st.pieces}매`).join(', ') : ''}</text></svg>`;
   }
 
-  global.Coil = { normalize, stripsFromPieces, combine, compareOrient, quote, procFee, FEE_DEFAULT, matClass, reserve, release, confirm, plan, patternSVG, kgOf, DENS };
+  global.Coil = { normalize, stripsFromPieces, combine, compareOrient, coilMapSVG, quote, procFee, FEE_DEFAULT, matClass, reserve, release, confirm, plan, patternSVG, kgOf, DENS };
 })(typeof window !== 'undefined' ? window : globalThis);
