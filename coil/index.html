@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>자재톡 코일센터 · 재고 기반 견적·발주 계획 (프로토타입)</title>
-<link rel="stylesheet" href="../shared/jjtalk.css">
+<link rel="stylesheet" href="../shared/jjtalk.css?v=6">
 <style>
   .ord{border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px 12px;margin-bottom:8px;display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center}
   .ord.sel{border-color:var(--signal);background:#F7FAFF} .ord .raw{font-size:12px;color:var(--muted);background:#F7F9FC;border-radius:8px;padding:6px 8px;margin-top:4px;font-family:var(--f-mono)}
@@ -18,10 +18,10 @@
 </head>
 <body>
 <header class="hdr">
-  <button class="navtg" onclick="navToggle()" title="메뉴 접기/펼치기"></button>
+  <button class="ib navtg" onclick="navToggle()" title="메뉴 접기/펼치기" aria-label="메뉴 접기/펼치기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <a class="logo" href="../index.html"><img src="../shared/jjtalk-logo.png" alt="자재톡"></a><span class="sub">코일센터 앱 · <span id="ccName"></span></span>
   <nav class="gnb"></nav>
-  <div class="util"><span class="pill ok" id="linkState">재고 연동 OK</span><span>알림 <span class="pill bad">5</span></span><span class="me-chip"><span class="avatar"><svg class="ico" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span><span class="nm">김영업 과장</span></span></div>
+  <div class="util"><span class="pill ok" id="linkState">재고 연동 OK</span><button class="ib" title="할 일" aria-label="할 일"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 5-5"/></svg></button><button class="ib" title="알림" aria-label="알림"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="bd">5</span></button><button class="ib" title="도움말" aria-label="도움말" onclick="view('settings')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4"/><path d="M12 17h.01"/></svg></button><button class="ib" title="설정" aria-label="설정"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button class="ib" title="자재톡 앱" aria-label="자재톡 앱" onclick="location.href='../index.html'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="5" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="5" r="1.6"/><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="5" cy="19" r="1.6"/><circle cx="12" cy="19" r="1.6"/><circle cx="19" cy="19" r="1.6"/></svg></button><button class="av" title="김영업 과장 · 울산스틸코일(주)" aria-label="김영업 과장 · 울산스틸코일(주)"><span>김</span></button></div>
 </header>
 <div class="app">
   <nav class="nav" id="nav"></nav>
