@@ -25,7 +25,8 @@ h1,h2,h3,h4{margin:0;font-weight:800;letter-spacing:-.01em}
 .gnb-tab.on{color:var(--signal)} .gnb-tab.on::after{content:"";position:absolute;left:14px;right:14px;bottom:-2px;height:2px;background:var(--signal);border-radius:2px}
 .gnb-tab .new{display:inline-block;margin-left:6px;background:var(--signal);color:#fff;font-size:10px;padding:1px 6px;border-radius:999px;vertical-align:middle}
 .hdr .util{display:flex;align-items:center;gap:10px;color:var(--muted);font-weight:600}
-.avatar{width:32px;height:32px;border-radius:50%;background:var(--mist);display:inline-grid;place-items:center;color:var(--steel);font-weight:800}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--mist);display:inline-grid;place-items:center;color:var(--steel);font-weight:800;flex:none} .avatar .ico{width:17px;height:17px}
+.me-chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:3px 12px 3px 3px;background:#fff;color:var(--ink);font-weight:700;font-size:13px} .me-chip .nm{white-space:nowrap}
 
 /* ---------- layout ---------- */
 .wrap{max-width:var(--maxw);margin:0 auto;padding:22px 24px 80px}
@@ -105,14 +106,26 @@ label.f{display:block;font-size:12px;color:var(--muted);font-weight:700;margin-b
 .chip .ft{font-weight:900;font-size:10px;padding:2px 5px;border-radius:5px;background:#FDE7E7;color:var(--bad)} .chip .ft.xls{background:#E3F6EE;color:var(--ok)} .chip .ft.dwg{background:#E4EEFF;color:var(--signal)}
 
 /* ---------- admin / coil sidebar app ---------- */
-.app{display:grid;grid-template-columns:236px 1fr;min-height:calc(100vh - var(--header-h))}
-.nav{background:var(--paper);border-right:1px solid var(--line);padding:14px 10px}
+.app{display:grid;grid-template-columns:236px 1fr;min-height:calc(100vh - var(--header-h));transition:grid-template-columns .2s}
+.app.mini{grid-template-columns:60px 1fr}
+.nav{background:var(--paper);border-right:1px solid var(--line);padding:14px 10px;position:sticky;top:var(--header-h);align-self:start;max-height:calc(100vh - var(--header-h));overflow:auto;overflow-x:hidden}
+.nav .tg{display:flex;align-items:center;justify-content:flex-end;margin:-6px 0 6px} .nav .tg button{border:1px solid var(--line);background:#fff;border-radius:8px;width:30px;height:30px;display:grid;place-items:center;cursor:pointer;color:var(--muted)} .nav .tg button:hover{color:var(--signal);border-color:var(--signal)}
+.app.mini .nav{padding:14px 6px} .app.mini .nav .tg{justify-content:center}
+.app.mini .nav .grp{font-size:0;height:1px;background:var(--line);margin:10px 6px;padding:0}
+.app.mini .nav button{justify-content:center;padding:10px 0;gap:0;position:relative} .app.mini .nav button .lb{display:none} .app.mini .nav button .n{position:absolute;top:4px;right:4px;margin:0;padding:0;width:8px;height:8px;border-radius:50%;background:var(--signal);font-size:0}
+.app.mini .nav button .ic .ico{width:19px;height:19px}
+.app.mini .nav .me{padding:12px 0;justify-content:center} .app.mini .nav .me div{display:none}
+.app.mini .nav button:hover::after{content:attr(data-tip);position:absolute;left:52px;top:50%;transform:translateY(-50%);background:var(--ink);color:#fff;font-size:12px;padding:5px 9px;border-radius:7px;white-space:nowrap;z-index:60;pointer-events:none}
+.hdr .navtg{border:1px solid var(--line);background:#fff;border-radius:8px;width:34px;height:34px;display:grid;place-items:center;cursor:pointer;color:var(--muted);margin-right:4px} .hdr .navtg:hover{color:var(--signal);border-color:var(--signal)}
+@media (max-width:1100px){.app{grid-template-columns:60px 1fr}.app:not(.wide) .nav .tg{justify-content:center}.app:not(.wide) .nav{padding:14px 6px}.app:not(.wide) .nav .grp{font-size:0;height:1px;background:var(--line);margin:10px 6px;padding:0}.app:not(.wide) .nav button{justify-content:center;padding:10px 0;gap:0;position:relative}.app:not(.wide) .nav button .lb{display:none}.app:not(.wide) .nav button .n{position:absolute;top:4px;right:4px;margin:0;padding:0;width:8px;height:8px;border-radius:50%;background:var(--signal);font-size:0}.app:not(.wide) .nav .me div{display:none}.app:not(.wide) .nav .me{padding:12px 0;justify-content:center}.app:not(.wide) .nav button:hover::after{content:attr(data-tip);position:absolute;left:52px;top:50%;transform:translateY(-50%);background:var(--ink);color:#fff;font-size:12px;padding:5px 9px;border-radius:7px;white-space:nowrap;z-index:60}.app.wide{grid-template-columns:236px 1fr}}
 .nav .grp{font-size:11px;color:var(--soft);font-weight:800;letter-spacing:.06em;padding:12px 10px 4px}
-.nav button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:9px 12px;border-radius:10px;font-weight:700;color:var(--ink);cursor:pointer;font-size:13.5px}
+.nav button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:9px 12px;border-radius:10px;font-weight:700;color:var(--ink);cursor:pointer;font-size:13.5px;white-space:nowrap}
 .nav button .ic{width:18px;display:inline-grid;place-items:center;color:var(--soft)} .nav button .ic .ico{width:16px;height:16px} .nav button .n{margin-left:auto;background:var(--mist);color:var(--signal);font-size:11px;padding:1px 7px;border-radius:999px}
 .nav button.on{background:var(--mist);color:var(--signal)} .nav button.on .ic{color:var(--signal)}
 .nav .me{margin-top:18px;border-top:1px solid var(--line);padding:12px 10px;display:flex;gap:10px;align-items:center;font-size:12.5px}
 .main{padding:20px 24px 80px;min-width:0}
+.main .card,.wrap .card{overflow-x:auto} .card>.tbl{min-width:640px}
+@media (max-width:1100px){.main{padding:16px 14px 60px} .page-title{flex-direction:column;align-items:flex-start} .g5{grid-template-columns:repeat(3,1fr)} .g4{grid-template-columns:repeat(2,1fr)} .hdr{padding:0 14px;gap:10px} .hdr .util>span:not(.pill):not(.me-chip){display:none} .hdr .util .me-chip .nm{display:none} .hdr .util .me-chip{padding:3px} .subtabs{flex-wrap:wrap;gap:8px 16px} .wrap{padding:16px 14px 60px}}
 .crumb{color:var(--muted);font-size:12.5px;margin-bottom:10px} .crumb b{color:var(--ink)}
 .view{display:none} .view.show{display:block;animation:fade .25s ease}
 @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}

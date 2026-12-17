@@ -42,8 +42,19 @@
     three: '<circle cx="12" cy="12" r="9"/><path d="M9.5 8.5h5l-3 3a2.5 2.5 0 1 1-2 4"/>',
     bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
     warehouse: '<path d="M3 21V8l9-5 9 5v13"/><path d="M7 21v-8h10v8M7 17h10"/>',
+    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    collapse: '<path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/>',
+    expand: '<path d="m13 17 5-5-5-5M6 17l5-5-5-5"/>',
+    user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
     ruler: '<path d="m3 17 14-14 4 4L7 21z"/><path d="m6 14 2 2M9 11l2 2M12 8l2 2M15 5l2 2"/>'
   };
+  // 사이드바 접기/펼치기 (코일센터 앱 · 백오피스 공통). 태블릿(≤1100px)은 기본 접힘.
+  g.navToggle = function (force) { const app = document.querySelector('.app'); if (!app) return; const narrow = window.matchMedia('(max-width:1100px)').matches;
+    let mini = force !== undefined ? force : (narrow ? app.classList.contains('wide') : !app.classList.contains('mini'));
+    app.classList.toggle('mini', mini && !narrow); app.classList.toggle('wide', !mini && narrow); if (narrow && mini) app.classList.remove('wide');
+    try { localStorage.setItem('jj_nav_mini', mini ? '1' : '0'); } catch (e) {}
+    document.querySelectorAll('.nav .tg button, .hdr .navtg').forEach(b => b.innerHTML = g.I(mini ? 'expand' : 'collapse')); };
+  g.navInit = function () { let mini = false; try { mini = localStorage.getItem('jj_nav_mini') === '1'; } catch (e) {} const narrow = window.matchMedia('(max-width:1100px)').matches; g.navToggle(narrow ? true : mini); window.addEventListener('resize', () => { const n = window.matchMedia('(max-width:1100px)').matches; const app = document.querySelector('.app'); if (n && !app.classList.contains('wide')) { app.classList.remove('mini'); document.querySelectorAll('.nav .tg button, .hdr .navtg').forEach(b => b.innerHTML = g.I('expand')); } }); };
   g.I = (name, cls) => `<svg class="${cls || 'ico'}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || P.dot}</svg>`;
   g.ICONS = P;
 })(typeof window !== 'undefined' ? window : globalThis);
