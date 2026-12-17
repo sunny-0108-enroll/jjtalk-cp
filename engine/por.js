@@ -1,10 +1,10 @@
 /* ============================================================================
-   engine/por.js — 구매요청 단계 판재 소요량 자동 산정 (발명신고서 구성 A1~A5, C1·C2)
-   - A1 도면 인식·전개 형상 : CATALOG(사전 추출 결과)에서 조각 생성
-   - A2 절단 방식·재질·두께(·지정 제조사) 그룹핑, 절단 방식별 여유
-   - A3 신뢰등급(A/B/C)과 선택적 확인 : C 치수를 ±범위로 흔들어 장수 변화 → 범위 표시
-   - A4 판재 구성(표준/커스텀/혼합) 비교 → 구매요청 라인 생성
-   - C1 코일 공급 범위 그룹 → 스트립 수요(폭·길이·수량) 변환
+   engine/por.js — 구매요청 단계 판재 소요량 자동 산정 ()
+   - 도면 인식·전개 형상 : CATALOG(사전 추출 결과)에서 조각 생성
+   - 절단 방식·재질·두께(·지정 제조사) 그룹핑, 절단 방식별 여유
+   - 신뢰등급(A/B/C)과 선택적 확인 : C 치수를 ±범위로 흔들어 장수 변화 → 범위 표시
+   - 판재 구성(표준/커스텀/혼합) 비교 → 구매요청 라인 생성
+   - 코일 공급 범위 그룹 → 스트립 수요(폭·길이·수량) 변환
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -17,7 +17,7 @@
   function coilEligible(mat, t) { return N().isSS(mat) ? t >= 3 && t <= 8.99 : t >= 1.6 && t <= 6; }
   function levelOf(d) { return /DXF 변환 성공/.test(d.status || '') ? 3 : /PDF|이미지|실패/.test(d.status || '') ? 2 : 2; }
 
-  /* A1. 조각 생성 */
+  /* 조각 생성 */
   function buildPieces(drawings, ids) {
     const out = []; let n = 0;
     for (const d of drawings) { if (ids && !ids.includes(d.id)) continue; const lvl = levelOf(d);
@@ -25,7 +25,7 @@
     return out;
   }
 
-  /* A2. 그룹핑 */
+  /* 그룹핑 */
   // settings: { cut:{ [mat|t]: 'plasma' }, maker:{ [mat|t]: 'POSCO' }, edge:10 }
   function group(pieces, settings = {}) {
     const g = {};
@@ -35,7 +35,7 @@
     return Object.values(g).sort((a, b) => a.cls.localeCompare(b.cls) || a.mat.localeCompare(b.mat) || b.t - a.t);
   }
 
-  /* A4. 그룹별 시뮬레이션 (표준/커스텀/혼합) */
+  /* 그룹별 시뮬레이션 (표준/커스텀/혼합) */
   function simulateGroup(grp, opt) {
     const base = { plates: opt.plates, gap: grp.gap, edge: opt.edge ?? 10, maxL: opt.maxL || 12000, maxW: opt.maxW, opt6: opt.opt6 };
     const r = {}; for (const mode of ['std', 'custom', 'mix']) r[mode] = N().simulate(grp.pieces, { ...base, mode });
@@ -43,7 +43,7 @@
     return { std: r.std, custom: r.custom, mix: r.mix, pick, best: r[pick] };
   }
 
-  /* A3. C등급 민감도 → 수량 범위 */
+  /* C등급 민감도 → 수량 범위 */
   function sensitivity(grp, opt, pct = 0.1) {
     const cs = grp.pieces.filter(p => p.conf === 'C'); if (!cs.length) return { range: null, affects: [] };
     const scale = (pieces, k) => pieces.map(p => p.conf === 'C' ? { ...p, base: p.base.map(([x, y]) => [x * k, y * k]) } : p);
@@ -55,7 +55,7 @@
     return { range: min !== max ? [min, max] : null, kgRange: kgVar ? [Math.round(kgMin), Math.round(kgMax)] : null, affects: (min !== max || kgVar) ? items : [], tested: pct, cItems: items, hold: min !== max };
   }
 
-  /* A4. 구매요청 라인 생성 */
+  /* 구매요청 라인 생성 */
   function lines(groups, sims, sens, opt = {}) {
     const out = []; let n = 0;
     for (const g of groups) { const s = sims[g.key], z = sens[g.key] || {}; const res = s.best; const sizes = {}; for (const p of res.plates) { const k = `${p.W}×${p.L}|${p.kind}`; sizes[k] = sizes[k] || { W: p.W, L: p.L, kind: p.kind, n: 0, kg: 0 }; sizes[k].n++; sizes[k].kg += p.L * p.W * p.t * (C() ? C().DENS(p.mat) : 7.85) * 1e-6; }
@@ -66,7 +66,7 @@
     return out;
   }
 
-  /* C2. 판재 vs 코일 실질 비용 비교 (견적 결과를 받아 라인별 집계) */
+  /* 판재 vs 코일 실질 비용 비교 (견적 결과를 받아 라인별 집계) */
   function compare(linesArr, plateQuotes, coilQuotes) {
     // plateQuotes: {supplier, unitKg:{'mat|t':원}, freight, leadDays}  coilQuotes: [{center, quote:Coil.quote 결과, orders}]
     const byGroup = {};

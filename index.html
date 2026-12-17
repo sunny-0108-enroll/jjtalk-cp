@@ -27,14 +27,14 @@
 <section class="hero">
   <img src="shared/jjtalk-bi.png" alt="자재톡 — 자재 구매, 톡 하듯 간편하게" style="height:120px;margin-bottom:6px">
   <h1>도면 한 번 올리면 — <b>판재는 장수</b>로, <b>코일은 폭·길이</b>로, 견적까지 한 화면에</h1>
-  <p>발명신고서 초안(구성 A · B · C)과 코일센터 제안서의 조건을 기존 커팅플랜 프로토타입(cp-kdm)에 더해 자재톡과 연계한 형태입니다. 세 사용자(구매사 · 코일센터 · 플랫폼 운영자)별로 폴더를 나누고, 계산 엔진은 공용 모듈로 분리했습니다. 서버 없이 브라우저에서 동작합니다.</p>
+  <p>도면 기반 판재·코일 소요량 산정 요건과 코일센터 제안서의 내용을 기존 커팅플랜 프로토타입(cp-kdm)에 더해 자재톡과 연계한 형태입니다. 세 사용자(구매사 · 코일센터 · 플랫폼 운영자)별로 폴더를 나누고, 계산 엔진은 공용 모듈로 분리했습니다. 서버 없이 브라우저에서 동작합니다.</p>
 </section>
 
 <main class="wrap">
   <div class="apps">
-    <div class="appc"><div class="who">BUYER · 구성 A + C1 · C2</div><h2>구매사 — 자재톡 구매의뢰</h2><ul><li>기존 구매의뢰 결과 화면에 <b>「도면 기반 판재 산정」 탭</b> 추가 (6단계 스테퍼)</li><li>판재 식별 → 절단방식·재질·두께 그룹 → C등급 확인 큐 → 표준/커스텀/혼합 비교</li><li>결과가 <b>판재 라인 · 코일 라인</b>으로 구매요청 목록에 합류</li><li>「통합 견적 비교」 탭: 판재 공급사 vs 입점 코일센터 실질 비용</li></ul><a class="btn primary go" href="buyer/index.html">구매사 화면 열기 →</a></div>
-    <div class="appc"><div class="who">COIL CENTER · 구성 B1~B6</div><h2>코일센터 앱</h2><ul><li>다채널 주문함(자재톡·이메일·팩스·메신저·전화) → 표준 주문 데이터, 누락 자동 질문</li><li>재고(모재·잔재·예약·결함) · 엑셀 업로드 또는 API 동기화</li><li>재고 기반 <b>폭·길이 조합</b> — 코일마다 폭 기준(SKELP) · 길이 기준(SHEET) · 자동 세 절단 기준 비교 → 표준가공비(①~⑦) 견적 승인·회신 → 임시 예약</li><li>누적 수요 → <b>모재 발주 계획</b> · 설비·단가 정책 · 자재톡 입점 토글</li></ul><a class="btn primary go" href="coil/index.html">코일센터 앱 열기 →</a></div>
-    <div class="appc"><div class="who">PLATFORM ADMIN · 구성 B6 · C1 · C2 · C3 · A5</div><h2>플랫폼 백오피스</h2><ul><li>기존 admin.html 메뉴 아래 <b>「판재 · 코일」 그룹</b> 추가</li><li>판매사(코일센터) 입점·재고 연동 상태, 수요 라우팅</li><li>판재·코일 통합 견적 모니터, 엔진 API 호출 로그</li><li>규칙 보정(A5): CP·PO 대조 파라미터 승인 이력</li></ul><a class="btn primary go" href="admin/index.html">백오피스 열기 →</a></div>
+    <div class="appc"><div class="who">BUYER</div><h2>구매사 — 자재톡 구매의뢰</h2><ul><li>기존 구매의뢰 결과 화면에 <b>「도면 기반 판재 산정」 탭</b> 추가 (6단계 스테퍼)</li><li>판재 식별 → 절단방식·재질·두께 그룹 → C등급 확인 큐 → 표준/커스텀/혼합 비교</li><li>결과가 <b>판재 라인 · 코일 라인</b>으로 구매요청 목록에 합류</li><li>「통합 견적 비교」 탭: 판재 공급사 vs 입점 코일센터 실질 비용</li></ul><a class="btn primary go" href="buyer/index.html">구매사 화면 열기 →</a></div>
+    <div class="appc"><div class="who">COIL CENTER</div><h2>코일센터 앱</h2><ul><li>다채널 주문함(자재톡·이메일·팩스·메신저·전화) → 표준 주문 데이터, 누락 자동 질문</li><li>재고(모재·잔재·예약·결함) · 엑셀 업로드 또는 API 동기화</li><li>재고 기반 <b>폭·길이 조합</b> — 코일마다 폭 기준(SKELP) · 길이 기준(SHEET) · 자동 세 절단 기준 비교 → 표준가공비(①~⑦) 견적 승인·회신 → 임시 예약</li><li>누적 수요 → <b>모재 발주 계획</b> · 설비·단가 정책 · 자재톡 입점 토글</li></ul><a class="btn primary go" href="coil/index.html">코일센터 앱 열기 →</a></div>
+    <div class="appc"><div class="who">PLATFORM ADMIN</div><h2>플랫폼 백오피스</h2><ul><li>기존 admin.html 메뉴 아래 <b>「판재 · 코일」 그룹</b> 추가</li><li>판매사(코일센터) 입점·재고 연동 상태, 수요 라우팅</li><li>판재·코일 통합 견적 모니터, 엔진 API 호출 로그</li><li>규칙 보정: CP·PO 대조 파라미터 승인 이력</li></ul><a class="btn primary go" href="admin/index.html">백오피스 열기 →</a></div>
   </div>
 
   <div class="sec-h"><h2>폴더 구조 — 화면은 사용자별로, 엔진은 공용으로</h2></div>
@@ -45,10 +45,10 @@
 │   ├─ jjtalk.css             <em>자재톡 디자인 토큰 · 공통 컴포넌트 (index.html / admin.html 톤)</em>
 │   ├─ catalog.js             <em>사전 추출 도면 카탈로그 (S-2120 · D-1203 · VP2V901C) + 판재 규격 · 재질 DB</em>
 │   └─ data.js                <em>가상 샘플: 코일센터 3곳 재고·설비·단가, 다채널 주문, 판재 공급사 단가</em>
-├─ <i>engine/</i>                   <em>★ 자재톡 소유 · 센터는 사용권 (C3: 엔진 API 분리)</em>
-│   ├─ nest.js                <em>판재 네스팅 (cp-kdm 에서 분리) — BLF · 셸프 · 표준/커스텀/혼합  [A4]</em>
-│   ├─ por.js                 <em>조각 생성 · 그룹핑 · A/B/C 민감도 · 라인 생성 · 통합 비교  [A1~A4 · C1 · C2]</em>
-│   └─ coil.js                <em>주문 표준화 · 폭/길이 기준 조합(W·H·auto) · 표준가공비 · 견적 · 예약 · 발주 계획  [B1~B5]</em>
+├─ <i>engine/</i>                   <em>★ 자재톡 소유 · 센터는 사용권 (엔진 API 분리)</em>
+│   ├─ nest.js                <em>판재 네스팅 (cp-kdm 에서 분리) — BLF · 셸프 · 표준/커스텀/혼합</em>
+│   ├─ por.js                 <em>조각 생성 · 그룹핑 · A/B/C 민감도 · 라인 생성 · 통합 비교</em>
+│   └─ coil.js                <em>주문 표준화 · 폭/길이 기준 조합(W·H·auto) · 표준가공비 · 견적 · 예약 · 발주 계획</em>
 ├─ <i>buyer/</i>   index.html · app.js   <em>구매사 (자재톡 구매의뢰 + 판재 산정 + 통합 견적)</em>
 ├─ <i>coil/</i>    index.html · app.js   <em>코일센터 앱 (센터 전용 SW — 맞춤 개발 대상)</em>
 └─ <i>admin/</i>   index.html · app.js   <em>플랫폼 백오피스 (판재·코일 운영)</em></div>
@@ -56,7 +56,7 @@
       <svg viewBox="0 0 560 300" width="100%" style="font-family:Pretendard,sans-serif">
         <defs><marker id="a" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#8A99B0"/></marker></defs>
         <rect x="10" y="20" width="160" height="110" rx="12" fill="#F1F6FF" stroke="#BBD3FF"/><text x="90" y="44" text-anchor="middle" font-size="12" font-weight="800" fill="#16335C">구매사 (buyer/)</text><text x="90" y="64" text-anchor="middle" font-size="10" fill="#5C6B82">도면·BOM 업로드</text><text x="90" y="80" text-anchor="middle" font-size="10" fill="#5C6B82">판재 라인 · 코일 라인</text><text x="90" y="96" text-anchor="middle" font-size="10" fill="#5C6B82">통합 견적 비교 → 발주</text>
-        <rect x="200" y="20" width="160" height="110" rx="12" fill="#fff" stroke="#C9D8EE"/><text x="280" y="44" text-anchor="middle" font-size="12" font-weight="800" fill="#16335C">플랫폼 (admin/)</text><text x="280" y="64" text-anchor="middle" font-size="10" fill="#5C6B82">판매사 입점 · 라우팅</text><text x="280" y="80" text-anchor="middle" font-size="10" fill="#5C6B82">통합 견적 모니터</text><text x="280" y="96" text-anchor="middle" font-size="10" fill="#5C6B82">규칙 보정 (A5)</text>
+        <rect x="200" y="20" width="160" height="110" rx="12" fill="#fff" stroke="#C9D8EE"/><text x="280" y="44" text-anchor="middle" font-size="12" font-weight="800" fill="#16335C">플랫폼 (admin/)</text><text x="280" y="64" text-anchor="middle" font-size="10" fill="#5C6B82">판매사 입점 · 라우팅</text><text x="280" y="80" text-anchor="middle" font-size="10" fill="#5C6B82">통합 견적 모니터</text><text x="280" y="96" text-anchor="middle" font-size="10" fill="#5C6B82">규칙 보정</text>
         <rect x="390" y="20" width="160" height="110" rx="12" fill="#F2FBF6" stroke="#B9E5CF"/><text x="470" y="44" text-anchor="middle" font-size="12" font-weight="800" fill="#16335C">코일센터 (coil/)</text><text x="470" y="64" text-anchor="middle" font-size="10" fill="#5C6B82">다채널 주문함 · 재고</text><text x="470" y="80" text-anchor="middle" font-size="10" fill="#5C6B82">폭·길이 조합 · 견적 승인</text><text x="470" y="96" text-anchor="middle" font-size="10" fill="#5C6B82">예약 · 모재 발주 계획</text>
         <rect x="60" y="190" width="440" height="90" rx="14" fill="#0F1B2D"/><text x="280" y="216" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">engine/  —  nest.js · por.js · coil.js</text><text x="280" y="238" text-anchor="middle" font-size="10" fill="#B9C6DA">양쪽이 같은 엔진을 호출 · 센터별 재고·단가는 어댑터로 격리 · 호출 기록은 익명 통계로 보정</text><text x="280" y="258" text-anchor="middle" font-size="10" fill="#B9C6DA">배치: 서버 API형 · 설치형 · 하이브리드 · 파일 연동형 · 플랫폼 내장형</text>
         <line x1="90" y1="130" x2="150" y2="190" stroke="#8A99B0" stroke-width="1.5" marker-end="url(#a)"/><line x1="280" y1="130" x2="280" y2="190" stroke="#8A99B0" stroke-width="1.5" marker-end="url(#a)"/><line x1="470" y1="130" x2="410" y2="190" stroke="#8A99B0" stroke-width="1.5" marker-end="url(#a)"/>
@@ -67,24 +67,24 @@
   </div>
 
   <div class="sec-h"><h2>기존 자재톡 UI에서 바뀌는 곳 — 새로 만들지 않고 “끼워 넣는” 변경</h2></div>
-  <div class="card tight"><table class="tbl chg"><thead><tr><th>화면</th><th>변경 형태</th><th>내용</th><th>근거</th></tr></thead><tbody>
-    <tr><td><b>index.html</b> 구매의뢰 결과</td><td><span class="tag-new">NEW</span> 탭</td><td>「구매요청 목록」 옆에 <b>도면 기반 판재 산정</b> 탭. 도면·BOM 업로드 → 판재 식별 → 그룹·절단방식 → 신뢰등급·확인 큐 → 판재 구성 비교 → 구매요청 라인. 기존 품목 추출 흐름은 그대로.</td><td>A1~A4</td></tr>
-    <tr><td>구매의뢰 조건 카드</td><td><span class="tag-chg">보강</span></td><td>지정 벤더리스트·원산지 옆에 <b>판재 조달 요건</b>(운반 상한·최소 폭·폭 단위·지정 제조사) 한 줄 추가</td><td>A2 · A4</td></tr>
-    <tr><td>구매요청 목록</td><td><span class="tag-chg">행 유형 추가</span></td><td>기존 품목 행에 <b>판재 라인 / 코일 라인</b> 행이 합류. 수량이 범위(3~4장)면 “C등급 확인 보류” 배지, 근거 부품·레벨·신뢰도 표기</td><td>A3 · A4 · C1</td></tr>
-    <tr><td>구매의뢰 결과</td><td><span class="tag-new">NEW</span> 탭</td><td><b>통합 견적 비교</b>: 그룹별로 판재 공급사 견적과 입점 코일센터의 재고 기반 견적을 실질 비용(손실·잔재·운송 반영)으로 비교, 선택 후 발주</td><td>C2</td></tr>
-    <tr><td>GNB</td><td><span class="tag-new">NEW</span></td><td>「코일센터」 진입점(입점 센터용 앱) — 기존 「견적등록」(판매사)과 나란히</td><td>B6</td></tr>
-    <tr><td><b>admin.html</b></td><td><span class="tag-new">NEW</span> 메뉴 그룹</td><td>「판재 · 코일」: 판매사 입점·연동, 수요 라우팅, 통합 견적 모니터, 엔진 API·로그, 규칙 보정</td><td>B6 · C1~C3 · A5</td></tr>
-    <tr><td><b>신규</b> coil/</td><td>별도 앱</td><td>코일센터 전용 소프트웨어(제안서 ①). 자재톡 로그인·헤더만 공유하고 메뉴는 센터 업무 순서(주문함 → 재고 → 조합 → 견적·예약 → 발주 계획 → 설정)</td><td>B1~B5, 제안서 3장</td></tr>
-    <tr><td><b>cp-kdm</b> (기존)</td><td>유지 · 참고</td><td>6단계 워크플로우와 4개 입력 경로(Ⓐ~Ⓓ)는 그대로 두고, 네스팅 엔진만 engine/nest.js 로 분리해 공용화. 도형 룩업·워크북 입력은 buyer 탭 ①에서 링크</td><td>기존 프로토타입</td></tr>
+  <div class="card tight"><table class="tbl chg"><thead><tr><th>화면</th><th>변경 형태</th><th>내용</th></tr></thead><tbody>
+    <tr><td><b>index.html</b> 구매의뢰 결과</td><td><span class="tag-new">NEW</span> 탭</td><td>「구매요청 목록」 옆에 <b>도면 기반 판재 산정</b> 탭. 도면·BOM 업로드 → 판재 식별 → 그룹·절단방식 → 신뢰등급·확인 큐 → 판재 구성 비교 → 구매요청 라인. 기존 품목 추출 흐름은 그대로.</td></tr>
+    <tr><td>구매의뢰 조건 카드</td><td><span class="tag-chg">보강</span></td><td>지정 벤더리스트·원산지 옆에 <b>판재 조달 요건</b>(운반 상한·최소 폭·폭 단위·지정 제조사) 한 줄 추가</td></tr>
+    <tr><td>구매요청 목록</td><td><span class="tag-chg">행 유형 추가</span></td><td>기존 품목 행에 <b>판재 라인 / 코일 라인</b> 행이 합류. 수량이 범위(3~4장)면 “C등급 확인 보류” 배지, 근거 부품·레벨·신뢰도 표기</td></tr>
+    <tr><td>구매의뢰 결과</td><td><span class="tag-new">NEW</span> 탭</td><td><b>통합 견적 비교</b>: 그룹별로 판재 공급사 견적과 입점 코일센터의 재고 기반 견적을 실질 비용(손실·잔재·운송 반영)으로 비교, 선택 후 발주</td></tr>
+    <tr><td>GNB</td><td><span class="tag-new">NEW</span></td><td>「코일센터」 진입점(입점 센터용 앱) — 기존 「견적등록」(판매사)과 나란히</td></tr>
+    <tr><td><b>admin.html</b></td><td><span class="tag-new">NEW</span> 메뉴 그룹</td><td>「판재 · 코일」: 판매사 입점·연동, 수요 라우팅, 통합 견적 모니터, 엔진 API·로그, 규칙 보정</td></tr>
+    <tr><td><b>신규</b> coil/</td><td>별도 앱</td><td>코일센터 전용 소프트웨어(제안서 ①). 자재톡 로그인·헤더만 공유하고 메뉴는 센터 업무 순서(주문함 → 재고 → 조합 → 견적·예약 → 발주 계획 → 설정)</td></tr>
+    <tr><td><b>cp-kdm</b> (기존)</td><td>유지 · 참고</td><td>6단계 워크플로우와 4개 입력 경로(Ⓐ~Ⓓ)는 그대로 두고, 네스팅 엔진만 engine/nest.js 로 분리해 공용화. 도형 룩업·워크북 입력은 buyer 탭 ①에서 링크</td></tr>
   </tbody></table></div>
 
-  <div class="sec-h"><h2>데모 시나리오 (발명신고서 8.2 실시예 재현)</h2></div>
+  <div class="sec-h"><h2>데모 시나리오 (회의 데모용)</h2></div>
   <div class="grid g3">
     <div class="card tight"><h3><span class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 9l2-1v8"/></svg></span>도면 → 판재·코일 라인 → 통합 견적</h3><p class="sm muted" style="margin:0">구매사 화면 ▸ 도면 기반 판재 산정 탭 ▸ S-2120 선택 ▸ AI 분석 ▸ ③에서 A240-304 t6/t8 그룹을 “둘 다” ▸ ⑥ 견적 요청 ▸ 통합 견적 비교에서 코일센터 견적과 판재 견적 비교</p></div>
     <div class="card tight"><h3><span class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 2-5 3-5 6h5"/></svg></span>다채널 주문 묶음 조합</h3><p class="sm muted" style="margin:0">코일센터 앱 ▸ 주문함에서 이메일·팩스·메신저 주문 확인(누락 질문 답변) ▸ 폭·길이 조합: 폭 기준·길이 기준·자동 세 결과 비교, 묶음 vs 한 건씩 ▸ 표준가공비 ①~⑦ 견적 승인 → 임시 예약 → 수주/실주</p></div>
     <div class="card tight"><h3><span class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 8.5h5l-3 3a2.5 2.5 0 1 1-2 4"/></svg></span>모재 발주 계획</h3><p class="sm muted" style="margin:0">코일센터 앱 ▸ 모재 발주 계획: 확정·파이프라인·재고·입고 예정 합산 → 재질·두께별 부족량, 누적 폭 분포에 맞는 모재 폭, MOQ·리드타임 반영 발주안 · 장기 잔재 소진 우선</p></div>
   </div>
 </main>
-<footer class="ft"><b>jjtalk-cp</b> · 자재톡 × 도면 기반 판재·코일 구매 소요량 자동 산정 프로토타입 · ©KDMTECH 2026 · 모든 수치는 가상 샘플. 출원 전 외부 공개 주의(발명신고서 11장).</footer>
+<footer class="ft"><b>jjtalk-cp</b> · 자재톡 × 도면 기반 판재·코일 구매 소요량 자동 산정 프로토타입 · ©KDMTECH 2026 · 모든 수치는 가상 샘플 · 내부 검토용.</footer>
 </body>
 </html>

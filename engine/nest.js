@@ -1,6 +1,6 @@
 /* ============================================================================
    engine/nest.js — 판재 네스팅 엔진 (cp-wf.html 에서 분리한 순수 함수 모듈)
-   - 발명신고서 구성 A4 (판재 구성과 배치 시뮬레이션) 담당
+   -  (판재 구성과 배치 시뮬레이션) 담당
    - DOM 의존 없음. window.Nest 로 노출. 구매사 화면·관리자 화면이 공통 호출.
    사용:  Nest.simulate(pieces, { mode:'std'|'custom'|'mix', gap, edge, maxL, maxW:{CS,SS}, plates:CATALOG.plates, opt6 })
           pieces: [{ uid, mat, t, base:[[x,y],...] }]

@@ -1,14 +1,14 @@
 /* ============================================================================
-   engine/coil.js — 코일센터 재고 기반 폭·길이 조합 엔진 (발명신고서 구성 B3·B4·B5, C3)
-   - 코일센터 앱과 자재톡 플랫폼이 같은 엔진을 호출한다 (C3: 엔진 API 분리 구조)
+   engine/coil.js — 코일센터 재고 기반 폭·길이 조합 엔진
+   - 코일센터 앱과 자재톡 플랫폼이 같은 엔진을 호출한다
    - 계산 방식: 우선순위 배정 + 탐욕 폭 조합 (휴리스틱). 정수계획법으로 교체 가능.
    API
-     Coil.normalize(rawOrder)                     B1 비정형 → 표준 주문 데이터
-     Coil.combine(orders, inventory, equip, opt)  B3 재고 기반 폭·길이 조합
-     Coil.quote(combineResult, policy)            B4 추정 견적
-     Coil.reserve(inventory, combineResult, meta) B4 임시 예약
-     Coil.plan(state)                             B5 적정 발주 계획
-     Coil.stripsFromPieces(pieces, opt)           C1 구성 A 조각 → 스트립 수요
+     Coil.normalize(rawOrder)                     비정형 → 표준 주문 데이터
+     Coil.combine(orders, inventory, equip, opt)  재고 기반 폭·길이 조합
+     Coil.quote(combineResult, policy)            추정 견적
+     Coil.reserve(inventory, combineResult, meta) 임시 예약
+     Coil.plan(state)                             적정 발주 계획
+     Coil.stripsFromPieces(pieces, opt)           도면 조각 → 스트립 수요
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -16,7 +16,7 @@
   const r10 = v => Math.ceil(v / 10) * 10;
   const kgOf = (w, len, t, mat) => w * len * t * DENS(mat) * 1e-6; // mm,mm,mm → kg
 
-  /* ---------- B1. 주문 표준화 ---------- */
+  /* ---------- 주문 표준화 ---------- */
   // raw: {channel, text?, fields?} → {mat,t,w,len,qty,due,maker,proc,grade,missing[]}
   function normalize(raw) {
     const f = Object.assign({}, raw.fields || {});
@@ -42,14 +42,14 @@
     return { id: raw.id, channel: raw.channel || 'manual', buyer: raw.buyer || f.buyer || '', mat: f.mat, t: f.t, w: f.w, len: f.len, qty: qmin, qtyMax: qmax, due: f.due, maker: f.maker || null, proc: f.proc || (f.len ? '정척' : '슬리팅'), procType: f.procType || ((f.proc || (f.len ? '정척' : '슬리팅')) === '슬리팅' ? 'SKELP' : 'SHEET'), split: f.split || 1, pack: f.pack || 'STEEL BAND', storageDays: f.storageDays || 0, orient: f.orient || null, grade: f.grade || raw.grade || 'H', note: f.note || raw.note || '', origin: raw.origin || null, missing, question: missing.length ? `주문 ${raw.id}: ${missing.map(k => ({ mat: '재질', t: '두께', w: '폭', len: '길이', qty: '수량' })[k]).join('·')} 확인 부탁드립니다.` : null, raw };
   }
 
-  /* ---------- C1. 구성 A 조각 → 스트립 수요 ---------- */
+  /* ---------- 도면 조각 → 스트립 수요 ---------- */
   function stripsFromPieces(pieces, opt = {}) {
     // 코일 경로: 전개 조각의 포락 치수를 (폭=짧은 변, 길이=긴 변) 으로 환산. 10mm 올림.
     const out = {}; for (const p of pieces) { const b = global.Nest ? global.Nest.bbox(p.base) : null; if (!b) continue; const w = r10(Math.min(b.w, b.h) + (opt.wAllow || 0)), len = r10(Math.max(b.w, b.h) + (opt.lAllow || 0)); const k = [p.mat, p.t, w, len].join('|'); const o = out[k] = out[k] || { mat: p.mat, t: p.t, w, len, qty: 0, pieces: [], grade: 'A', nonRect: 0 }; o.qty++; o.pieces.push(p.uid); if (p.conf && p.conf > o.grade) o.grade = p.conf; if (p.kind && p.kind !== 'rect') o.nonRect++; }
     return Object.values(out).map((o, i) => ({ id: 'C1-' + String(i + 1).padStart(2, '0'), channel: 'drawing', ...o, qtyMax: o.qty, proc: '정척', due: opt.due || null, maker: opt.maker || null, note: o.nonRect ? `비사각 ${o.nonRect}개 포락 환산` : '' }));
   }
 
-  /* ---------- B3. 재고 기반 폭·길이 조합 ---------- */
+  /* ---------- 재고 기반 폭·길이 조합 ---------- */
   // orders: 표준 주문 (같은 mat/t 끼리 자동 그룹). inventory: [{id,mat,t,width,kg,kind:'master'|'remnant',maker,heat,defects:[[from,to]],reserved,age}]
   // equip: {minSlit, knives, edgeTrim, speed(m/min)}
   // opt: {useMax, orient:'W'|'H'|'auto', minRemnant, inboundDays}
@@ -146,7 +146,7 @@
     return `<svg viewBox="0 0 ${width} ${H + 40}" width="${width}" style="max-width:100%;height:auto"><defs><pattern id="hatch2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#8A99B0" stroke-width="2"/></pattern></defs><text x="${left}" y="11" font-size="10.5" font-weight="700" fill="#16335C">${parentId} · ${info.mat} t${info.t} · ${cw}폭 ${info.kind === 'remnant' ? '잔재' : '모재'} · 사용 길이 ${(totalRun / 1000).toFixed(1)}m · ${ps.length}구간 · 수율 ${(info.yield * 100).toFixed(1)}%</text>${g}</svg>`;
   }
 
-  /* ---------- B4. 표준가공비 (SteelTrade 가공의뢰 설계서 2022.08 — 가공비 ①~⑦ 구조 차용) ---------- */
+  /* ---------- 표준가공비 (SteelTrade 가공의뢰 설계서 2022.08 — 가공비 ①~⑦ 구조 차용) ---------- */
   // feeTable: { base:{'SUS':45,'CS-HR':35,'CS-CR':20}, cutExtra:[[5,0],[10,2],[16,5]], splitExtra:5, sketchExtra:3, sideTrim:2,
   //             lenExtra:[[6096,0],[10000,5],[14000,10]], twExtra:3, smallLot:30, smallLotKg:10000, storagePer5d:3, freeStorage:7, feeRate:0.005 }
   const FEE_DEFAULT = { base: { SUS: 45, 'CS-HR': 35, 'CS-CR': 20 }, cutExtra: [[5, 0], [10, 2], [16, 5], [99, 8]], splitExtra: 5, sketchExtra: 3, sideTrim: 2, lenExtra: [[6096, 0], [10000, 5], [14000, 10]], twExtra: 3, smallLot: 30, smallLotKg: 10000, storagePer5d: 3, freeStorage: 7, feeRate: 0.005 };
@@ -175,7 +175,7 @@
     return { rows, totalKg: Math.round(totalKg), subtotal: total, fee, feeRate: F.feeRate, total: total + fee, perKg: totalKg ? Math.round((total + fee) / totalKg) : 0 };
   }
 
-  /* ---------- B4. 추정 견적 ---------- */
+  /* ---------- 추정 견적 ---------- */
   // policy: {price:{'SUS304|2':4800,...} (원/kg), feeTable|procPerTon, freight, remnantDiscount(0.1), remnantCredit(원/kg), margin}
   function quote(res, policy, orders) {
     policy = Object.assign({ procPerTon: 45000, freight: 150000, remnantDiscount: 0.08, remnantCredit: 600, margin: 0.06, shortagePremium: 0.05 }, policy || {});
@@ -194,12 +194,12 @@
     return { material: Math.round(material), proc: Math.round(proc), procDetail, freight: Math.round(freight), shortage: Math.round(shortage), scrapCredit: Math.round(scrapCredit), remnantSave: Math.round(remnantSave), margin: Math.round(subtotal * policy.margin), total, perKg: Math.round(total / Math.max(1, res.stats.demandKg)), leadDays: days, doneDate: done, lines, perOrder, validDays: policy.validDays || 7 };
   }
 
-  /* ---------- B4. 임시 예약 ---------- */
+  /* ---------- 임시 예약 ---------- */
   function reserve(inventory, res, meta = {}) { const ids = res.patterns.map(p => p.coil.id); for (const c of inventory) if (ids.includes(c.id)) { c.reserved = { quote: meta.quoteId || 'Q', until: meta.until || null, state: meta.state || 'temp' }; } return ids; }
   function release(inventory, quoteId) { for (const c of inventory) if (c.reserved && c.reserved.quote === quoteId) c.reserved = null; }
   function confirm(inventory, quoteId) { for (const c of inventory) if (c.reserved && c.reserved.quote === quoteId) c.reserved.state = 'firm'; }
 
-  /* ---------- B5. 적정 발주 계획 ---------- */
+  /* ---------- 적정 발주 계획 ---------- */
   // state: {confirmed:[orders], pipeline:[{orders, prob}], inventory, inbound:[{mat,t,width,kg,eta}], masterWidths:[1000,1219,1250,1500], moqKg, leadDays}
   function plan(state) {
     const mw = state.masterWidths || [1000, 1219, 1250, 1500]; const moq = state.moqKg || 5000; const out = [];
